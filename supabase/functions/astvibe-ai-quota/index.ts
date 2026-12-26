@@ -19,7 +19,7 @@ Deno.serve(withSupabase({ auth: "user", cors: "disabled" }, async (request, ctx)
     return jsonError(405, "METHOD_NOT_ALLOWED", "Gunakan POST.");
   }
 
-  const userId = ctx.userClaims?.id;
+  const userId = ctx.userClaims?.sub;
   if (!userId) return jsonError(401, "UNAUTHENTICATED", "Sesi pengguna tidak valid.");
 
   let body: Record<string, unknown>;
