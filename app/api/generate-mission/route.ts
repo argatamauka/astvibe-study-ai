@@ -13,14 +13,15 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 
 export async function POST(request: Request) {
   let reservation: Awaited<ReturnType<typeof reserveAiQuota>> | null = null;
-  let providerDispatched = false;
   let usageFinalized = false;
   let userId = "";
+  let adminClient: Awaited<ReturnType<typeof requireUserContext>>["context"]["supabaseAdmin"] | null = null;
 
   try {
     const auth = await requireUserContext(request);
     const { context } = auth;
     userId = auth.userId;
+    adminClient = context.supabaseAdmin;
 
     const body = await readJson(request);
     const title = typeof body.title === "string" ? body.title.trim() : "";
@@ -45,7 +46,6 @@ export async function POST(request: Request) {
 
     reservation = await reserveAiQuota(context.supabaseAdmin, userId, "create_mission");
     await markAiProviderDispatched(context.supabaseAdmin, reservation.usageId, userId);
-    providerDispatched = true;
 
     const generated = await generateInitialMission({ title, description, goals });
     const valid = validateInitialMission(generated.data);
@@ -121,10 +121,9 @@ export async function POST(request: Request) {
       { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch (error) {
-    if (reservation && !usageFinalized && userId) {
+    if (reservation && !usageFinalized && userId && adminClient) {
       await finalizeAiUsage(
-        // The privileged client is request-scoped; reacquire it only if auth was established.
-        (await requireUserContext(request)).context.supabaseAdmin,
+        adminClient,
         {
           usageId: reservation.usageId,
           userId,
