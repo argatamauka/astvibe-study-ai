@@ -15,14 +15,14 @@ export async function POST(request: Request) {
   let reservation: Awaited<ReturnType<typeof reserveAiQuota>> | null = null;
   let usageFinalized = false;
   let userId = "";
-  let adminClient: Awaited<ReturnType<typeof requireUserContext>>["context"]["supabaseAdmin"] | null = null;
+  let authQuotaContext: import("@/lib/ai/quota").QuotaContext | null = null;
 
   try {
     const auth = await requireUserContext(request);
-    const { context } = auth;
+    const { context, quota } = auth;
     userId = auth.userId;
-    adminClient = context.supabaseAdmin;
-
+    authQuotaContext = quota;
+    
     const body = await readJson(request);
     const title = typeof body.title === "string" ? body.title.trim() : "";
     const description = typeof body.description === "string" ? body.description.trim() : "";
@@ -44,8 +44,8 @@ export async function POST(request: Request) {
       throw new HttpError(503, "Gemini belum dikonfigurasi di server.", "GEMINI_NOT_CONFIGURED");
     }
 
-    reservation = await reserveAiQuota(context.supabaseAdmin, userId, "create_mission");
-    await markAiProviderDispatched(context.supabaseAdmin, reservation.usageId, userId);
+    reservation = await reserveAiQuota(quota, "create_mission");
+    await markAiProviderDispatched(quota, reservation.usageId, userId);
 
     const generated = await generateInitialMission({ title, description, goals });
     const valid = validateInitialMission(generated.data);
@@ -85,7 +85,7 @@ export async function POST(request: Request) {
       throw new HttpError(500, "Database tidak mengembalikan ID mission.", "MISSION_ID_MISSING");
     }
 
-    usageFinalized = await finalizeAiUsage(context.supabaseAdmin, {
+    usageFinalized = await finalizeAiUsage(quota, {
       usageId: reservation.usageId,
       userId,
       status: "succeeded",
