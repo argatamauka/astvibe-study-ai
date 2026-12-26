@@ -121,9 +121,9 @@ export async function POST(request: Request) {
       { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch (error) {
-    if (reservation && !usageFinalized && userId && adminClient) {
+    if (reservation && !usageFinalized && userId && authQuotaContext) {
       await finalizeAiUsage(
-        adminClient,
+        authQuotaContext,
         {
           usageId: reservation.usageId,
           userId,
