@@ -1,30 +1,62 @@
 # Panduan Deploy ASTvibe Study AI
 
-## 1. Deploy Versi Statis (Preview / Demo)
+## Status arsitektur
 
-Versi dalam folder ini siap langsung tayang di **Vercel**, **Netlify**, atau **GitHub Pages** tanpa proses build.
+ASTvibe Study AI berjalan melalui Next.js App Router. UI yang sudah ada dipertahankan di `public/app.html`, sedangkan autentikasi dan operasi data memakai Route Handlers server.
 
-### Opsi A — Vercel (Paling Cepat)
-1. Push isi folder `astvibe-study-ai` ke repository GitHub baru (pastikan `index.html` berada di root repo).
-2. Buka dashboard Vercel -> **Add New Project** -> pilih repo tersebut.
-3. Pada **Framework Preset**, pilih **Other** (biarkan Build Command dan Output Directory kosong).
-4. Klik **Deploy** — Vercel akan membaca `vercel.json` dan menerbitkan situs ke subdomain `.vercel.app`.
+## 1. Persyaratan
 
-### Opsi B — Netlify Drop
-1. Buka Netlify Drop.
-2. Tarik (drag & drop) folder `astvibe-study-ai` hasil ekstrak.
-3. Tunggu beberapa detik hingga URL publik aktif.
+- Node.js 22.x
+- Project Supabase aktif
+- Project Vercel yang terhubung ke repository GitHub
+- Gemini API key untuk fitur Generate Mission dan Generate Lessons
 
-## 2. Keamanan Gemini API Key
+## 2. Environment variables
 
-- Biarkan `GEMINI_API_KEY: ''` tetap kosong di `assets/js/config.js` untuk deployment publik.
-- Pengunjung tetap bisa mencoba seluruh alur lewat **Coba Contoh Demo** (12 lesson, contoh nyata, dan kuis wajib).
-- Untuk mengaktifkan fitur **Generate Mission** AI bagi pengguna umum, pindahkan logika di `assets/js/gemini-api.js` ke backend server (misalnya Route Handler Next.js App Router: `/api/generate-mission`, `/api/generate-lessons`, `/api/lessons/[lessonId]/submit-quiz`) dan simpan key di Environment Variables **tanpa** awalan `NEXT_PUBLIC_`.
+Set hanya pada environment yang memang dipakai. Untuk Preview branch:
+- `SUPABASE_URL`: URL project Supabase
+- `SUPABASE_PUBLISHABLE_KEY`: publishable key Supabase
+- `GEMINI_MODEL`: model Gemini, default `gemini-3-flash-preview`
+- `GEMINI_API_KEY`: API key Gemini (server-only, sensitive)
 
-## 3. Langkah Lanjut ke Versi Produksi (Rp 0)
+Jangan membuat `NEXT_PUBLIC_GEMINI_API_KEY`. Jangan menambahkan Supabase secret/service-role key ke Vercel. Supabase Edge Function memakai secret key internal yang disediakan platform.
 
-1. Jalankan skema 4 tabel (`mission_groups`, `missions`, `lessons`, `lesson_quizzes`) + trigger `completed_lessons` + kebijakan **RLS** di SQL Editor Supabase.
-2. Siapkan project Next.js App Router + Tailwind CSS + Supabase SSR + endpoint Gemini server.
-3. Daftarkan URL `.vercel.app` ke **Site URL** dan **Redirect URLs** pada pengaturan Auth Supabase.
-4. Aktifkan rate limit di endpoint AI dan siapkan halaman ringkas Privacy Policy & Terms of Service.
-5. Ingat: proyek Supabase Free Tier otomatis pause jika tidak ada aktivitas selama 7 hari berturut-turut.
+## 3. Supabase
+
+Edge Function:
+- Nama: `astvibe-ai-quota`
+- JWT verification: aktif
+- Source: `supabase/functions/astvibe-ai-quota/index.ts`
+
+Fungsi ini memverifikasi access token pengguna, lalu menjalankan RPC kuota menggunakan Supabase secret key internal.
+
+Tambahkan URL `https://<preview-domain>/auth/callback` ke Authentication → URL Configuration → Redirect URLs. Jangan mengubah Site URL Production sampai alamat production final sudah disetujui.
+
+Database:
+- Migration backend menambahkan tabel di schema `private`.
+- RPC memvalidasi ownership melalui `auth.uid()`.
+- Direct table access ditutup dengan privilege revocation dan RLS deny policies.
+- Kuis hanya mengembalikan answer key setelah pengguna lulus.
+
+## 4. Preview Vercel
+
+1. Push ke branch `feat/supabase-gemini-server-backend`.
+2. Pastikan project framework adalah Next.js dan Node Version 22.x.
+3. Masukkan environment variables Preview saja.
+4. Periksa build log dan buka Preview URL.
+5. Uji login, callback email, sinkronisasi mission, group, quiz, dan Gemini.
+6. Jangan merge ke `main` atau deploy Production sebelum seluruh tes disetujui.
+
+## 5. Menjalankan lokal
+
+```bash
+npm install
+cp .env.example .env.local
+npm run dev
+```
+
+## 6. Batasan yang masih perlu diselesaikan
+
+- Pemilik project harus menyediakan `GEMINI_API_KEY` sebelum generation AI dapat diuji.
+- Redirect URL Preview harus diizinkan di Supabase Auth.
+- Production domain, Site URL, dan production environment variables belum diubah.
