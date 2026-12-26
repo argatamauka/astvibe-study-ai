@@ -1,54 +1,66 @@
-# ASTvibe Study AI (Modular Static Build)
+# ASTvibe Study AI
 
-Versi modular **ASTvibe Study AI** yang sudah dipisahkan dari satu file HTML tunggal menjadi struktur HTML, CSS, JavaScript, dan dokumentasi terpisah agar mudah dirawat, diedit, dan di-deploy.
+ASTvibe Study AI membantu mahasiswa membangun pemahaman mata kuliah secara bertahap melalui mission belajar, lesson, contoh praktik, dan kuis.
 
-## Struktur Folder
+## Teknologi
 
-```text
-astvibe-study-ai/
-├── index.html                    # Markup utama & app shell (sidebar, modal, preloader)
-├── assets/
-│   ├── css/
-│   │   └── styles.css            # Token CSS, tema Terang/Gelap, tombol pill, highlight, prose
-│   └── js/
-│       ├── tailwind-config.js    # Konfigurasi Tailwind CDN sesuai DESIGN.md
-│       ├── config.js             # Konstanta aplikasi & konfigurasi Gemini (key kosong)
-│       ├── demo-data.js          # Bank Contoh Demo: Pengantar Struktur Data (12 lesson)
-│       ├── utils.js              # Escape HTML, Markdown + ==sorotan==, toast, statistik
-│       ├── animations.js         # Preloader 4s, Lenis, GSAP Word/Text Reveal, PTR, Back to Top
-│       ├── motion-engine.js      # ESM module motion@11.11.13 (card enter & pointer hover)
-│       ├── gemini-api.js         # Wrapper Gemini Structured JSON Output
-│       ├── views.js              # Template 8 bagian Beranda, Daftar Mission, Workspace & Kuis
-│       └── app.js                # State, localStorage, sidebar, modal, dan logika kuis
-├── docs/
-│   ├── DEPLOY.md                 # Panduan deploy statis & migrasi aman ke Next.js + Supabase
-│   └── DESIGN.md                 # Ringkasan token warna, tipografi, dan komponen UI
-├── vercel.json                   # Konfigurasi static hosting untuk Vercel
-└── README.md
-```
+- Next.js 16 App Router, React 19, TypeScript
+- Supabase Auth dan PostgreSQL 17
+- Supabase Edge Functions untuk operasi kuota AI berprivilege
+- Gemini API dengan structured JSON output
+- Vercel Preview untuk integrasi branch
 
-## Fitur Utama
+## Jalankan lokal
 
-- **Sidebar Responsif:** Desktop dapat diciutkan (collapse) dan mobile menggunakan slide-over drawer, hanya berisi 2 menu utama (**Beranda** dan **Mission**).
-- **Halaman Beranda (8 Bagian):** Hero asimetris, `#cara-kerja` (kolom kiri statis, tidak ikut scroll), perbandingan Chat AI vs ASTvibe Study AI, anatomi 1 lesson, blok kontras Navy (`3 -> +2`), skenario mahasiswa, FAQ interaktif, dan footer ringkas khusus Beranda tanpa link navigasi teks.
-- **Ruang Belajar & Kuis Wajib:** Sorotan istilah penting (`==...==`), glosarium **Istilah Kunci**, kartu **Contoh Penerapan Nyata**, dan 3 soal pilihan ganda wajib (minimal 2/3 benar untuk membuka lesson berikutnya).
-- **Contoh Demo Penuh (Tanpa API Key):** Klik **Coba Contoh Demo** untuk menjajal *Pengantar Struktur Data & Algoritma* lengkap 12 lesson (3 lesson awal + klik `+ Generate 2 Lesson Lagi` hingga 12/12).
-- **Animasi & UX:** Preloader 4 detik, Lenis smooth scroll, GSAP + ScrollTrigger (*word reveal* & *text reveal* berulang), Motion v11 (`{ animate, inView }`), Pull-to-Refresh + Skeleton Loading, Back to Top, dan Mode Terang/Gelap.
-
-## Cara Menjalankan Lokal
-
-Sangat disarankan menjalankan lewat HTTP server lokal (bukan klik dua kali `file://`) agar modul ESM `motion-engine.js` dimuat penuh:
+Persyaratan: Node.js 22.x.
 
 ```bash
-# Opsi 1: Python
-python -m http.server 3000
-
-# Opsi 2: Node.js
-npx serve .
+npm install
+cp .env.example .env.local
+npm run dev
 ```
 
-Lalu buka `http://localhost:3000` di browser. (Atau gunakan ekstensi **Live Server** di VS Code.)
+Isi environment lokal:
+- `SUPABASE_URL`
+- `SUPABASE_PUBLISHABLE_KEY`
+- `GEMINI_API_KEY` (hanya server-side, jangan gunakan awalan `NEXT_PUBLIC_`)
+- `GEMINI_MODEL` (default: `gemini-3-flash-preview`)
 
-## Catatan Keamanan Penting
+## Arsitektur backend
 
-Jangan mengisi `GEMINI_API_KEY` asli di `assets/js/config.js` saat situs tayang publik. Semua pengunjung bisa membaca kode frontend. Lihat `docs/DEPLOY.md` untuk langkah deploy yang aman.
+Browser menggunakan Supabase publishable key dan access token pengguna. Next.js Route Handlers memverifikasi sesi dengan Supabase Auth lalu menjalankan RPC sebagai pengguna agar RLS dan pemeriksaan ownership tetap berlaku.
+
+Gemini dipanggil hanya dari server. Kunci jawaban kuis dinilai oleh PostgreSQL dan tidak dikirim sebelum pengguna lulus. Payload Gemini memakai properti `quiz`; Route Handler memetakannya menjadi `quizzes` untuk RPC database.
+
+Operasi kuota privileged dijalankan melalui Supabase Edge Function `astvibe-ai-quota`. Fungsi tersebut memverifikasi JWT, lalu menggunakan secret key yang disediakan internal oleh Supabase untuk memanggil RPC service-role. **Jangan menaruh Supabase secret/service-role key di browser, GitHub, atau Vercel.**
+
+## Struktur penting
+
+- `app/api/`: Route Handlers autentikasi, mission, lesson, grup, dan kuis
+- `lib/gemini/`: Gemini client dan validasi structured output
+- `lib/supabase/`: validasi sesi Supabase
+- `lib/ai/`: client Edge Function untuk kuota AI
+- `supabase/functions/astvibe-ai-quota/`: Edge Function kuota berprivilege
+- `supabase/migrations/`: migration SQL yang sudah dicatat di repository
+- `public/app.html`: UI ASTvibe yang berjalan di Next.js
+
+## Deployment
+
+Feature branch pengembangan saat ini: `feat/supabase-gemini-server-backend`.
+
+Preview memerlukan environment variables berikut:
+- `SUPABASE_URL`
+- `SUPABASE_PUBLISHABLE_KEY`
+- `GEMINI_MODEL`
+- `GEMINI_API_KEY` (harus diisi pemilik project sebelum Generate Mission dapat dipakai)
+
+Tambahkan URL callback Preview `https://<preview-domain>/auth/callback` ke daftar Redirect URLs Supabase Auth. Production deployment dan perubahan Site URL Production menunggu persetujuan eksplisit.
+
+## Keamanan
+
+- Tidak ada Gemini API key di frontend.
+- Tidak ada Supabase secret key di Vercel.
+- Tabel mission, lesson, kuis, attempt, dan quota disimpan di schema `private`.
+- Kuis: 3 pertanyaan, 4 opsi, lulus minimal 2/3, unlimited retries.
+- Lesson berikutnya hanya dibuka setelah lesson sebelumnya lulus.
+- Kuota AI: 18 request per 24 jam per pengguna, satu request pending, reservasi kedaluwarsa setelah 10 menit.
