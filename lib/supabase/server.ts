@@ -1,16 +1,21 @@
-import { createSupabaseContext, fromSupabaseUrl } from "@supabase/server";
+import { createClient } from "@supabase/supabase-js";
 import { HttpError } from "@/lib/api/http";
 
 function requiredEnv(name: string, fallback?: string): string {
   const value = process.env[name] || (fallback ? process.env[fallback] : undefined);
   if (!value) {
-    throw new HttpError(
-      503,
-      `Konfigurasi server belum lengkap: ${name}.`,
-      "SERVER_CONFIGURATION_MISSING",
-    );
+    throw new HttpError(503, `Konfigurasi server belum lengkap: ${name}.`, "SERVER_CONFIGURATION_MISSING");
   }
   return value;
+}
+
+function bearerToken(request: Request): string {
+  const authorization = request.headers.get("authorization") || "";
+  const match = authorization.match(/^Bearer\s+(.+)$/i);
+  if (!match?.[1]) {
+    throw new HttpError(401, "Sesi masuk tidak ditemukan. Silakan masuk kembali.", "UNAUTHENTICATED");
+  }
+  return match[1];
 }
 
 export async function requireUserContext(request: Request) {
@@ -19,52 +24,34 @@ export async function requireUserContext(request: Request) {
     "SUPABASE_PUBLISHABLE_KEY",
     "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
   );
-  const secretKey = requiredEnv(
-    "SUPABASE_SECRET_KEY",
-    "SUPABASE_SERVICE_ROLE_KEY",
-  );
+  const accessToken = bearerToken(request);
 
-  let jwksUrl: URL;
-  try {
-    jwksUrl = new URL(
-      process.env.SUPABASE_JWKS_URL ||
-        "/auth/v1/.well-known/jwks.json",
-      url,
-    );
-  } catch {
-    throw new HttpError(503, "SUPABASE_URL tidak valid.", "SERVER_CONFIGURATION_INVALID");
-  }
-
-  const { data, error } = await createSupabaseContext(request, {
-    auth: "user",
-    issuer: fromSupabaseUrl(url),
-    env: {
-      url,
-      publishableKeys: { default: publishableKey },
-      secretKeys: { default: secretKey },
-      jwks: jwksUrl,
+  const supabase = createClient(url, publishableKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+    global: {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
     },
   });
 
-  if (error || !data?.userClaims) {
-    throw new HttpError(
-      error?.status || 401,
-      "Sesi tidak valid atau sudah berakhir. Silakan masuk kembali.",
-      "UNAUTHENTICATED",
-    );
-  }
-
-  const claims = data.userClaims;
-  const jwtClaims = data.jwtClaims;
-  const userId = claims?.id || jwtClaims?.sub || "";
-
-  if (!userId) {
-    throw new HttpError(401, "Identitas pengguna tidak ditemukan.", "UNAUTHENTICATED");
+  const { data, error } = await supabase.auth.getUser(accessToken);
+  if (error || !data.user) {
+    throw new HttpError(401, "Sesi tidak valid atau sudah berakhir. Silakan masuk kembali.", "UNAUTHENTICATED");
   }
 
   return {
-    context: data,
-    userId,
-    email: claims?.email || jwtClaims?.email || null,
+    context: { supabase },
+    quota: {
+      url,
+      publishableKey,
+      accessToken,
+    },
+    userId: data.user.id,
+    email: data.user.email || null,
   };
 }
