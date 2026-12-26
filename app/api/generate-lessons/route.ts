@@ -15,14 +15,14 @@ export async function POST(request: Request) {
   let reservation: Awaited<ReturnType<typeof reserveAiQuota>> | null = null;
   let usageFinalized = false;
   let userId = "";
-  let adminClient: Awaited<ReturnType<typeof requireUserContext>>["context"]["supabaseAdmin"] | null = null;
+  let authQuotaContext: import("@/lib/ai/quota").QuotaContext | null = null;
 
   try {
     const auth = await requireUserContext(request);
-    const { context } = auth;
+    const { context, quota } = auth;
     userId = auth.userId;
-    adminClient = context.supabaseAdmin;
-
+    authQuotaContext = quota;
+    
     const body = await readJson(request);
     const missionId = typeof body.mission_id === "string" ? body.mission_id : "";
     const startIndex = Number.isInteger(body.start_index) ? Number(body.start_index) : null;
@@ -65,8 +65,8 @@ export async function POST(request: Request) {
       throw new HttpError(409, "Tidak ada lesson berikutnya untuk dibuat.", "NO_NEXT_LESSONS");
     }
 
-    reservation = await reserveAiQuota(context.supabaseAdmin, userId, "append_lessons");
-    await markAiProviderDispatched(context.supabaseAdmin, reservation.usageId, userId);
+    reservation = await reserveAiQuota(quota, "append_lessons");
+    await markAiProviderDispatched(quota, reservation.usageId, userId);
 
     const generated = await generateNextLessons({
       title: String(mission.title || ""),
@@ -94,7 +94,7 @@ export async function POST(request: Request) {
       throw new HttpError(422, "Lesson baru gagal disimpan. Silakan coba lagi.", "LESSON_PERSIST_FAILED");
     }
 
-    usageFinalized = await finalizeAiUsage(context.supabaseAdmin, {
+    usageFinalized = await finalizeAiUsage(quota, {
       usageId: reservation.usageId,
       userId,
       status: "succeeded",
@@ -128,8 +128,8 @@ export async function POST(request: Request) {
       { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch (error) {
-    if (reservation && !usageFinalized && adminClient && userId) {
-      await finalizeAiUsage(adminClient, {
+    if (reservation && !usageFinalized && userId) {
+      if (authQuotaContext) await finalizeAiUsage(authQuotaContext, {
         usageId: reservation.usageId,
         userId,
         status: "failed",
