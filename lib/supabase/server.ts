@@ -54,9 +54,9 @@ export async function requireUserContext(request: Request) {
     );
   }
 
-  const claims = data.userClaims as Record<string, unknown>;
-  const jwtClaims = data.jwtClaims as Record<string, unknown> | null;
-  const userId = String(claims.id || claims.sub || jwtClaims?.sub || "");
+  const claims = data.userClaims;
+  const jwtClaims = data.jwtClaims;
+  const userId = claims?.id || jwtClaims?.sub || "";
 
   if (!userId) {
     throw new HttpError(401, "Identitas pengguna tidak ditemukan.", "UNAUTHENTICATED");
@@ -65,6 +65,6 @@ export async function requireUserContext(request: Request) {
   return {
     context: data,
     userId,
-    email: typeof claims.email === "string" ? claims.email : null,
+    email: claims?.email || jwtClaims?.email || null,
   };
 }
