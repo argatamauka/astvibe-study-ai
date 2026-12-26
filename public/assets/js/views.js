@@ -881,12 +881,22 @@ window.AST_VIEWS = (function () {
           </span>
         </div>
 
+        ${
+          lesson.quiz_submitted && !lesson.is_completed
+            ? `<div class="rounded-2xl border border-amber-300/70 bg-amber-50 dark:bg-amber-950/25 dark:border-amber-800 px-4 py-3 text-sm leading-relaxed text-amber-900 dark:text-amber-200">
+                Skor terakhir: <strong>${Number(lesson.last_score ?? 0)}/${lesson.quiz.length}</strong>.
+                Minimal 2/3 benar untuk lulus. Kunci dan pembahasan tetap disembunyikan sampai kamu berhasil.
+              </div>`
+            : ''
+        }
+
         <div class="space-y-5">
           ${lesson.quiz
             .map((q, qIdx) => {
               const chosen = selectedAnswers[qIdx];
               const submitted = Boolean(lesson.quiz_submitted);
-              const isCorrect = submitted && chosen === q.correct_index;
+              const answerKeyAvailable = lesson.is_completed && Number.isInteger(q.correct_index);
+              const isCorrect = submitted && answerKeyAvailable && Number(chosen) === Number(q.correct_index);
 
               return `
                 <div class="rounded-2xl border border-hairline dark:border-darkborder p-4 sm:p-5 bg-[#FAFAFC] dark:bg-[#1B140F]">
@@ -899,11 +909,11 @@ window.AST_VIEWS = (function () {
                         const isPicked = Number(chosen) === optIdx;
                         let optStyle =
                           'border-hairline dark:border-darkborder bg-white dark:bg-darksurface text-ink-body dark:text-darkbody hover:border-brand';
-                        if (submitted) {
-                          if (optIdx === q.correct_index) {
+                        if (submitted && answerKeyAvailable) {
+                          if (optIdx === Number(q.correct_index)) {
                             optStyle =
                               'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/45 text-emerald-900 dark:text-emerald-200 font-semibold';
-                          } else if (isPicked && optIdx !== q.correct_index) {
+                          } else if (isPicked) {
                             optStyle =
                               'border-red-400 bg-red-50 dark:bg-red-950/45 text-red-800 dark:text-red-200';
                           }
@@ -918,6 +928,7 @@ window.AST_VIEWS = (function () {
                             data-action="pick-quiz-option"
                             data-q-index="${qIdx}"
                             data-opt-index="${optIdx}"
+                            ${lesson.is_completed ? 'disabled' : ''}
                             class="w-full text-left min-h-[44px] px-4 py-2.5 rounded-xl border text-sm transition-colors flex items-start gap-2.5 ${optStyle}"
                           >
                             <span class="font-bold shrink-0">${String.fromCharCode(65 + optIdx)}.</span>
@@ -928,13 +939,13 @@ window.AST_VIEWS = (function () {
                       .join('')}
                   </div>
                   ${
-                    submitted
+                    submitted && answerKeyAvailable
                       ? `<p class="mt-3 text-xs sm:text-sm leading-relaxed ${
                           isCorrect
                             ? 'text-emerald-700 dark:text-emerald-300'
                             : 'text-red-700 dark:text-red-300'
                         }">
-                          <strong>${isCorrect ? 'Benar!' : 'Belum tepat.'}</strong> ${escapeHtml(q.explanation)}
+                          <strong>${isCorrect ? 'Benar!' : 'Belum tepat.'}</strong> ${escapeHtml(q.explanation || '')}
                         </p>`
                       : ''
                   }
@@ -946,11 +957,11 @@ window.AST_VIEWS = (function () {
 
         <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-wrap items-center gap-3">
-            <button type="button" data-action="submit-quiz" class="btn-primary-sm">
-              ${lesson.quiz_submitted ? 'Periksa Ulang Jawaban' : 'Cek Jawaban'}
+            <button type="button" data-action="submit-quiz" class="btn-primary-sm" ${lesson.is_completed ? 'disabled' : ''}>
+              ${lesson.is_completed ? 'Lulus' : lesson.quiz_submitted ? 'Coba Lagi' : 'Cek Jawaban'}
             </button>
             ${
-              lesson.quiz_submitted
+              lesson.quiz_submitted && !lesson.is_completed
                 ? `<button type="button" data-action="reset-quiz" class="btn-outline">Ulang Kuis</button>`
                 : ''
             }
