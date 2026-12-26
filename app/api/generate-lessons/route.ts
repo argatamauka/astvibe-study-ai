@@ -1,0 +1,141 @@
+import { HttpError, jsonError, readJson } from "@/lib/api/http";
+import { generateNextLessons } from "@/lib/gemini/client";
+import { validateNextLessons } from "@/lib/gemini/schema";
+import { reserveAiQuota, markAiProviderDispatched, finalizeAiUsage } from "@/lib/ai/quota";
+import { mapMissionBundle } from "@/lib/mission/mapper";
+import { requireUserContext } from "@/lib/supabase/server";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export async function POST(request: Request) {
+  let reservation: Awaited<ReturnType<typeof reserveAiQuota>> | null = null;
+  let usageFinalized = false;
+  let userId = "";
+  let adminClient: Awaited<ReturnType<typeof requireUserContext>>["context"]["supabaseAdmin"] | null = null;
+
+  try {
+    const auth = await requireUserContext(request);
+    const { context } = auth;
+    userId = auth.userId;
+    adminClient = context.supabaseAdmin;
+
+    const body = await readJson(request);
+    const missionId = typeof body.mission_id === "string" ? body.mission_id : "";
+    const startIndex = Number.isInteger(body.start_index) ? Number(body.start_index) : null;
+
+    if (!UUID_PATTERN.test(missionId)) {
+      throw new HttpError(400, "ID mission tidak valid.", "INVALID_MISSION_ID");
+    }
+    if (!process.env.GEMINI_API_KEY) {
+      throw new HttpError(503, "Gemini belum dikonfigurasi di server.", "GEMINI_NOT_CONFIGURED");
+    }
+
+    const { data: currentBundle, error: bundleError } = await context.supabase.rpc("get_mission_bundle", {
+      p_mission_id: missionId,
+    });
+
+    if (bundleError || !currentBundle) {
+      throw new HttpError(404, "Mission tidak ditemukan.", "MISSION_NOT_FOUND");
+    }
+
+    const bundle = currentBundle as Record<string, unknown>;
+    const mission = bundle.mission as Record<string, unknown>;
+    const existingLessons = Array.isArray(bundle.lessons) ? bundle.lessons : [];
+    const outline = Array.isArray(mission?.outline_titles) ? mission.outline_titles as string[] : [];
+    const existingCount = existingLessons.length;
+
+    if (startIndex !== null && startIndex !== existingCount) {
+      throw new HttpError(409, "Progress mission berubah. Muat ulang daftar lesson sebelum melanjutkan.", "MISSION_PROGRESS_CHANGED");
+    }
+    if (existingCount >= outline.length) {
+      throw new HttpError(409, "Semua lesson dalam outline sudah dibuat.", "MISSION_OUTLINE_COMPLETE");
+    }
+
+    const lastLesson = existingLessons[existingLessons.length - 1] as Record<string, unknown> | undefined;
+    if (!lastLesson || lastLesson.status !== "completed") {
+      throw new HttpError(409, "Selesaikan kuis lesson terakhir terlebih dahulu.", "PREVIOUS_LESSON_NOT_COMPLETED");
+    }
+
+    const expectedTitles = outline.slice(existingCount, Math.min(existingCount + 2, outline.length));
+    if (expectedTitles.length < 1 || expectedTitles.length > 2) {
+      throw new HttpError(409, "Tidak ada lesson berikutnya untuk dibuat.", "NO_NEXT_LESSONS");
+    }
+
+    reservation = await reserveAiQuota(context.supabaseAdmin, userId, "append_lessons");
+    await markAiProviderDispatched(context.supabaseAdmin, reservation.usageId, userId);
+
+    const generated = await generateNextLessons({
+      title: String(mission.title || ""),
+      description: String(mission.description || ""),
+      expectedTitles,
+    });
+    const lessons = validateNextLessons(generated.data, expectedTitles);
+
+    const lessonPayload = lessons.map((lesson, index) => {
+      const { quiz, ...lessonContent } = lesson;
+      return {
+        ...lessonContent,
+        order_index: existingCount + index + 1,
+        quizzes: quiz,
+      };
+    });
+
+    const { error: appendError } = await context.supabase.rpc("append_lessons_atomic", {
+      p_mission_id: missionId,
+      p_lessons: lessonPayload,
+    });
+
+    if (appendError) {
+      console.error("Atomic lesson append failed:", appendError.code, appendError.message);
+      throw new HttpError(422, "Lesson baru gagal disimpan. Silakan coba lagi.", "LESSON_PERSIST_FAILED");
+    }
+
+    usageFinalized = await finalizeAiUsage(context.supabaseAdmin, {
+      usageId: reservation.usageId,
+      userId,
+      status: "succeeded",
+      model: generated.model,
+      inputTokens: generated.inputTokens,
+      outputTokens: generated.outputTokens,
+    });
+
+    const { data: updatedBundle, error: updatedBundleError } = await context.supabase.rpc("get_mission_bundle", {
+      p_mission_id: missionId,
+    });
+
+    if (updatedBundleError || !updatedBundle) {
+      console.error("Lessons were saved but could not be reloaded:", updatedBundleError?.code, updatedBundleError?.message);
+      return Response.json(
+        { mission_id: missionId, reload_required: true, usage_finalized: usageFinalized },
+        { headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
+
+    const updatedMission = mapMissionBundle(updatedBundle);
+    return Response.json(
+      {
+        mission: updatedMission,
+        lessons: updatedMission.lessons.slice(existingCount),
+        usage: {
+          remaining_today: reservation.remainingToday,
+          finalized: usageFinalized,
+        },
+      },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
+  } catch (error) {
+    if (reservation && !usageFinalized && adminClient && userId) {
+      await finalizeAiUsage(adminClient, {
+        usageId: reservation.usageId,
+        userId,
+        status: "failed",
+        errorMessage: error instanceof Error ? error.message : "Lesson append failed",
+      });
+    }
+    return jsonError(error);
+  }
+}
