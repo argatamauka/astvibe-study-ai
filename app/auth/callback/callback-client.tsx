@@ -27,7 +27,7 @@ export default function AuthCallback() {
         }
 
         const supabase = createClient(config.url, config.publishableKey, {
-          auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+          auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
         });
 
         const url = new URL(window.location.href);
