@@ -43,7 +43,15 @@ async function callQuotaFunction(
       throw new HttpError(409, "Masih ada permintaan AI yang sedang diproses. Tunggu sebentar lalu coba lagi.", "AI_REQUEST_PENDING");
     }
     if (response.status === 401 || response.status === 403) {
-      throw new HttpError(response.status, "Verifikasi pengguna untuk kuota AI gagal.", "AI_QUOTA_FORBIDDEN");
+      console.error("AI quota Edge Function authorization failed:", response.status, code, message);
+      // An upstream quota-service auth failure is not proof that the user's
+      // application session is invalid. Return 502 so the browser auth bridge
+      // does not sign the user out on this downstream failure.
+      throw new HttpError(
+        502,
+        "Layanan verifikasi kuota AI menolak permintaan. Sesi aplikasi tetap aktif; coba lagi beberapa saat.",
+        "AI_QUOTA_AUTH_FAILED",
+      );
     }
 
     console.error("AI quota Edge Function failed:", code, message);
