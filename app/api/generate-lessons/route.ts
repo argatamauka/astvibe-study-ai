@@ -103,9 +103,14 @@ export async function POST(request: Request) {
       outputTokens: generated.outputTokens,
     });
 
-    const { data: updatedBundle, error: updatedBundleError } = await context.supabase.rpc("get_mission_bundle", {
-      p_mission_id: missionId,
-    });
+    const { data: missionList, error: updatedBundleError } = await context.supabase.rpc("get_my_missions");
+    const updatedBundle = Array.isArray(missionList)
+      ? missionList.find((item) => {
+          const value = item as Record<string, unknown>;
+          const mission = value.mission as Record<string, unknown> | undefined;
+          return mission?.id === missionId;
+        })
+      : null;
 
     if (updatedBundleError || !updatedBundle) {
       console.error("Lessons were saved but could not be reloaded:", updatedBundleError?.code, updatedBundleError?.message);
