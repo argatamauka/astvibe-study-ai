@@ -19,6 +19,8 @@
     isGeneratingMission: false,
     isGeneratingMoreLessons: false,
     editingGroupId: null,
+    isSubmittingQuiz: false,
+    cachedCloudMissionIds: [],
   };
 
   const pendingQuizSelections = {};
@@ -36,6 +38,9 @@
         const parsed = JSON.parse(raw);
         state.groups = Array.isArray(parsed.groups) ? parsed.groups : [];
         state.missions = Array.isArray(parsed.missions) ? parsed.missions : [];
+        state.cachedCloudMissionIds = Array.isArray(parsed.cloudMissionIds)
+          ? parsed.cloudMissionIds
+          : [];
       }
     } catch {
       state.groups = [];
@@ -47,11 +52,34 @@
     try {
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ groups: state.groups, missions: state.missions })
+        JSON.stringify({
+          groups: state.groups,
+          missions: state.missions,
+          cloudMissionIds: state.missions
+            .filter((mission) => !mission.is_demo && !mission.is_local_legacy)
+            .map((mission) => mission.id),
+        })
       );
     } catch {
       showToast('Gagal menyimpan data ke localStorage browser.', 'error');
     }
+  }
+
+  async function syncCloudState() {
+    if (!window.AST_AUTH?.request) return;
+
+    const cachedCloudIds = new Set(state.cachedCloudMissionIds || []);
+    const localDemos = state.missions.filter((mission) => mission.is_demo);
+    const legacyMissions = state.missions
+      .filter((mission) => !mission.is_demo && !cachedCloudIds.has(mission.id))
+      .map((mission) => ({ ...mission, is_local_legacy: true }));
+
+    const cloud = await window.AST_AUTH.request('/api/missions');
+    const cloudMissions = Array.isArray(cloud.missions) ? cloud.missions : [];
+    state.groups = Array.isArray(cloud.groups) ? cloud.groups : [];
+    state.cachedCloudMissionIds = cloudMissions.map((mission) => mission.id);
+    state.missions = [...cloudMissions, ...legacyMissions, ...localDemos];
+    saveState();
   }
 
   // ---------- Tema ----------
@@ -291,27 +319,18 @@
     state.isGeneratingMission = true;
 
     try {
-      const result = await window.AST_GEMINI.generateInitialMission({ title, description, goals });
-      const newMission = {
-        id: uid('mission'),
-        is_demo: false,
+      const result = await window.AST_GEMINI.generateInitialMission({
         title,
         description,
         goals,
-        group_id: groupId,
-        outline_titles: result.outline_titles,
-        lessons: result.lessons.map((l, idx) => ({
-          ...l,
-          id: uid('lesson'),
-          order_index: idx,
-          is_completed: false,
-          last_score: null,
-          last_answers: null,
-          quiz_submitted: false,
-        })),
-        created_at: new Date().toISOString(),
-      };
+        groupId,
+      });
+      const newMission = result.mission;
+      if (!newMission?.id) throw new Error('Database tidak mengembalikan mission yang valid.');
       state.missions.unshift(newMission);
+      state.cachedCloudMissionIds = state.missions
+        .filter((mission) => !mission.is_demo && !mission.is_local_legacy)
+        .map((mission) => mission.id);
       saveState();
       document.getElementById('form-generate-mission').reset();
       state.isGeneratingMission = false;
@@ -343,31 +362,32 @@
     renderApp(false);
 
     try {
-      let nextLessons = [];
       if (mission.is_demo) {
         await new Promise((r) => setTimeout(r, 650));
-        nextLessons = window.AST_DEMO_DATA.getNextDemoLessons(startIndex, 2);
+        const nextLessons = window.AST_DEMO_DATA.getNextDemoLessons(startIndex, 2);
+        if (nextLessons.length > 0) {
+          mission.lessons.push(...nextLessons);
+          saveState();
+          showToast(`${nextLessons.length} lesson demo berhasil ditambahkan!`, 'success');
+        }
+      } else if (mission.is_local_legacy) {
+        showToast('Mission lama ini hanya tersimpan di browser dan belum dapat dilanjutkan ke database.', 'error');
       } else {
         const res = await window.AST_GEMINI.generateNextLessons({
           mission,
           startIndex,
           count: 2,
         });
-        nextLessons = (res.lessons || []).map((l, i) => ({
-          ...l,
-          id: uid('lesson'),
-          order_index: startIndex + i,
-          is_completed: false,
-          last_score: null,
-          last_answers: null,
-          quiz_submitted: false,
-        }));
-      }
-
-      if (nextLessons.length > 0) {
-        mission.lessons.push(...nextLessons);
-        saveState();
-        showToast(`${nextLessons.length} lesson berikutnya berhasil ditambahkan!`, 'success');
+        if (!res.mission?.id) throw new Error('Mission terbaru tidak berhasil dimuat dari database.');
+        const missionIndex = state.missions.findIndex((item) => item.id === mission.id);
+        if (missionIndex >= 0) {
+          state.missions[missionIndex] = res.mission;
+          state.cachedCloudMissionIds = state.missions
+            .filter((item) => !item.is_demo && !item.is_local_legacy)
+            .map((item) => item.id);
+          saveState();
+          showToast(`${(res.lessons || []).length} lesson berikutnya berhasil ditambahkan!`, 'success');
+        }
       }
     } catch (err) {
       showToast(err.message || 'Gagal menambah lesson baru.', 'error');
@@ -377,10 +397,11 @@
     }
   }
 
-  function handleGroupFormSubmit(e) {
+  async function handleGroupFormSubmit(e) {
     e.preventDefault();
     const input = document.getElementById('input-group-name');
     const err = document.getElementById('group-error-msg');
+    const submit = document.getElementById('submit-group-btn');
     const name = input.value.trim();
 
     if (!name) return;
@@ -393,21 +414,118 @@
       return;
     }
 
-    if (state.editingGroupId) {
-      const target = state.groups.find((g) => g.id === state.editingGroupId);
-      if (target) target.name = name;
-      showToast(`Nama grup diubah menjadi "${name}".`, 'success');
-    } else {
-      state.groups.push({ id: uid('grp'), name });
-      showToast(`Grup "${name}" berhasil dibuat.`, 'success');
-    }
+    if (submit) submit.disabled = true;
+    try {
+      const result = await window.AST_AUTH.request('/api/groups', {
+        method: 'POST',
+        body: JSON.stringify({
+          name,
+          group_id: state.editingGroupId || null,
+        }),
+      });
+      const savedGroup = result.group;
+      if (!savedGroup?.id) throw new Error('Server tidak mengembalikan grup yang valid.');
 
-    saveState();
-    closeGroupModal();
-    renderApp(false);
+      if (state.editingGroupId) {
+        const index = state.groups.findIndex((group) => group.id === state.editingGroupId);
+        if (index >= 0) state.groups[index] = savedGroup;
+        showToast(`Nama grup diubah menjadi "${name}".`, 'success');
+      } else {
+        state.groups.push(savedGroup);
+        showToast(`Grup "${name}" berhasil dibuat.`, 'success');
+      }
+
+      saveState();
+      closeGroupModal();
+      renderApp(false);
+    } catch (error) {
+      err.textContent = error.message || 'Gagal menyimpan grup.';
+      err.classList.remove('hidden');
+    } finally {
+      if (submit) submit.disabled = false;
+    }
   }
 
   // ---------- Event Delegation ----------
+  async function submitActiveQuiz() {
+    if (state.isSubmittingQuiz) return;
+    const mission = state.missions.find((item) => item.id === state.activeMissionId);
+    const lesson = mission && mission.lessons[state.activeLessonIndex];
+    if (!mission || !lesson) return;
+
+    const key = `${mission.id}:${lesson.id}`;
+    const selected = pendingQuizSelections[key] || lesson.last_answers || {};
+    const answeredCount = lesson.quiz.filter((_, index) => selected[index] !== undefined).length;
+    if (answeredCount < lesson.quiz.length) {
+      showToast(`Jawab semua ${lesson.quiz.length} soal dulu sebelum memeriksa jawaban.`, 'error');
+      return;
+    }
+
+    const answers = lesson.quiz.map((_, index) => Number(selected[index]));
+    if (answers.some((answer) => !Number.isInteger(answer) || answer < 0 || answer > 3)) {
+      showToast('Pilihan jawaban tidak valid. Silakan pilih ulang.', 'error');
+      return;
+    }
+
+    state.isSubmittingQuiz = true;
+    renderApp(false);
+    try {
+      if (mission.is_demo || mission.is_local_legacy) {
+        let correct = 0;
+        lesson.quiz.forEach((question, index) => {
+          if (Number(answers[index]) === question.correct_index) correct += 1;
+        });
+        lesson.last_answers = { ...selected };
+        lesson.last_score = correct;
+        lesson.quiz_submitted = true;
+        lesson.last_attempt_passed = correct >= QUIZ_PASS_SCORE;
+        if (correct >= QUIZ_PASS_SCORE) {
+          lesson.is_completed = true;
+          showToast(`Lulus! Skor kamu ${correct}/${lesson.quiz.length}. Lesson berikutnya terbuka!`, 'success');
+        } else {
+          showToast(`Skor ${correct}/${lesson.quiz.length}. Minimal ${QUIZ_PASS_SCORE}/3 benar — coba lagi.`, 'error');
+        }
+      } else {
+        const result = await window.AST_GEMINI.submitLessonQuiz({
+          missionId: mission.id,
+          lessonId: lesson.id,
+          answers,
+        });
+        lesson.last_answers = { ...selected };
+        lesson.last_score = Number(result.correct_answers || 0);
+        lesson.quiz_submitted = true;
+        lesson.last_attempt_passed = Boolean(result.passed);
+        lesson.is_completed = Boolean(result.passed || lesson.is_completed);
+
+        if (result.passed && Array.isArray(result.feedback)) {
+          result.feedback.forEach((item) => {
+            const question = lesson.quiz[Number(item.position) - 1];
+            if (!question) return;
+            question.correct_index = Number(item.correct_index);
+            question.explanation = String(item.explanation || '');
+          });
+          showToast(`Lulus! Skor kamu ${lesson.last_score}/${lesson.quiz.length}. Lesson berikutnya terbuka!`, 'success');
+        } else {
+          showToast(`Skor ${lesson.last_score}/${lesson.quiz.length}. Kunci jawaban dibuka setelah kamu lulus 2/3.`, 'error');
+        }
+
+        const latest = await window.AST_AUTH.request('/api/missions', { method: 'GET' });
+        const refreshed = (latest.missions || []).find((item) => item.id === mission.id);
+        if (refreshed) {
+          const index = state.missions.findIndex((item) => item.id === mission.id);
+          if (index >= 0) state.missions[index] = refreshed;
+        }
+      }
+
+      saveState();
+    } catch (error) {
+      showToast(error.message || 'Gagal menyimpan hasil kuis.', 'error');
+    } finally {
+      state.isSubmittingQuiz = false;
+      renderApp(false);
+    }
+  }
+
   function bindEvents() {
     // Theme toggles
     document.getElementById('theme-toggle-desktop')?.addEventListener('click', toggleTheme);
@@ -488,15 +606,23 @@
         openConfirmModal(
           'Hapus Grup?',
           `Grup "${grp.name}" akan dihapus. Mission di dalamnya tetap aman dan dipindahkan ke "Tanpa Grup".`,
-          () => {
-            state.groups = state.groups.filter((g) => g.id !== gId);
-            state.missions.forEach((m) => {
-              if (m.group_id === gId) m.group_id = '';
-            });
-            if (state.selectedGroupId === gId) state.selectedGroupId = 'all';
-            saveState();
-            renderApp(false);
-            showToast(`Grup "${grp.name}" dihapus.`, 'info');
+          async () => {
+            try {
+              await window.AST_AUTH.request('/api/groups', {
+                method: 'DELETE',
+                body: JSON.stringify({ group_id: gId }),
+              });
+              state.groups = state.groups.filter((g) => g.id !== gId);
+              state.missions.forEach((m) => {
+                if (m.group_id === gId) m.group_id = '';
+              });
+              if (state.selectedGroupId === gId) state.selectedGroupId = 'all';
+              saveState();
+              renderApp(false);
+              showToast(`Grup "${grp.name}" dihapus.`, 'info');
+            } catch (error) {
+              showToast(error.message || 'Gagal menghapus grup.', 'error');
+            }
           }
         );
       } else if (action === 'open-mission') {
@@ -513,11 +639,23 @@
         openConfirmModal(
           'Hapus Mission?',
           `Mission "${mission.title}" beserta seluruh progres kuisnya akan dihapus permanen dari browser ini.`,
-          () => {
-            state.missions = state.missions.filter((m) => m.id !== mId);
-            saveState();
-            renderApp(false);
-            showToast('Mission berhasil dihapus.', 'info');
+          async () => {
+            try {
+              if (!mission.is_demo && !mission.is_local_legacy) {
+                await window.AST_AUTH.request(`/api/missions/${encodeURIComponent(mId)}`, {
+                  method: 'DELETE',
+                });
+              }
+              state.missions = state.missions.filter((m) => m.id !== mId);
+              state.cachedCloudMissionIds = state.missions
+                .filter((item) => !item.is_demo && !item.is_local_legacy)
+                .map((item) => item.id);
+              saveState();
+              renderApp(false);
+              showToast('Mission berhasil dihapus.', 'info');
+            } catch (error) {
+              showToast(error.message || 'Gagal menghapus mission.', 'error');
+            }
           }
         );
       } else if (action === 'toggle-mobile-lesson-list') {
@@ -553,31 +691,7 @@
         const lesson = mission && mission.lessons[state.activeLessonIndex];
         if (!mission || !lesson) return;
         const key = `${mission.id}:${lesson.id}`;
-        const answers = pendingQuizSelections[key] || lesson.last_answers || {};
-        const answeredCount = lesson.quiz.filter((_, idx) => answers[idx] !== undefined).length;
-        if (answeredCount < lesson.quiz.length) {
-          showToast(`Jawab semua ${lesson.quiz.length} soal dulu sebelum memeriksa jawaban.`, 'error');
-          return;
-        }
-
-        let correct = 0;
-        lesson.quiz.forEach((q, idx) => {
-          if (Number(answers[idx]) === q.correct_index) correct += 1;
-        });
-
-        lesson.last_answers = { ...answers };
-        lesson.last_score = correct;
-        lesson.quiz_submitted = true;
-
-        if (correct >= QUIZ_PASS_SCORE) {
-          lesson.is_completed = true;
-          showToast(`Lulus! Skor kamu ${correct}/${lesson.quiz.length}. Lesson berikutnya terbuka!`, 'success');
-        } else {
-          showToast(`Skor ${correct}/${lesson.quiz.length}. Minimal ${QUIZ_PASS_SCORE}/3 benar — pelajari pembahasan dan coba lagi.`, 'error');
-        }
-
-        saveState();
-        renderApp(false);
+        void submitActiveQuiz();
       } else if (action === 'reset-quiz') {
         const mission = state.missions.find((m) => m.id === state.activeMissionId);
         const lesson = mission && mission.lessons[state.activeLessonIndex];
@@ -597,9 +711,27 @@
         const mId = e.target.getAttribute('data-mission-id');
         const mission = state.missions.find((m) => m.id === mId);
         if (mission) {
-          mission.group_id = e.target.value;
-          saveState();
-          showToast('Grup mission diperbarui.', 'success');
+          const previousGroupId = mission.group_id || '';
+          const nextGroupId = e.target.value || '';
+          if (!mission.is_demo && !mission.is_local_legacy) {
+            window.AST_AUTH.request('/api/mission-group', {
+              method: 'POST',
+              body: JSON.stringify({
+                mission_id: mId,
+                group_id: nextGroupId || null,
+              }),
+            }).then(() => {
+              mission.group_id = nextGroupId;
+              saveState();
+              showToast('Grup mission diperbarui.', 'success');
+            }).catch((error) => {
+              e.target.value = previousGroupId;
+              showToast(error.message || 'Gagal memperbarui grup mission.', 'error');
+            });
+          } else {
+            mission.group_id = nextGroupId;
+            saveState();
+          }
         }
       }
     });
@@ -618,14 +750,19 @@
     main.innerHTML = window.AST_VIEWS.renderSkeletonView(
       state.view === 'beranda' ? 'beranda' : 'mission'
     );
-    await new Promise((r) => setTimeout(r, 650));
+    await new Promise((r) => setTimeout(r, 350));
     loadState();
+    try {
+      await syncCloudState();
+    } catch (error) {
+      showToast(error.message || 'Gagal memperbarui data dari cloud.', 'error');
+    }
     renderApp(false);
     showToast('Tampilan diperbarui.', 'info');
   }
 
   // ---------- Bootstrap ----------
-  function bootstrap() {
+  async function bootstrap() {
     loadState();
     initTheme();
     state.sidebarCollapsed = localStorage.getItem(SIDEBAR_KEY) === 'true';
@@ -635,6 +772,15 @@
     window.AST_ANIM.initLenisSmoothScroll();
     window.AST_ANIM.initBackToTop();
     window.AST_ANIM.initPullToRefresh(performRefresh);
+
+    const authenticated = await window.AST_AUTH_READY;
+    if (!authenticated) return;
+
+    try {
+      await syncCloudState();
+    } catch (error) {
+      showToast(error.message || 'Gagal memuat data cloud. Periksa koneksi lalu muat ulang.', 'error');
+    }
 
     renderApp(true);
 
