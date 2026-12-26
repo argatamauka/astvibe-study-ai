@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { withSupabase } from "npm:@supabase/server@1";
 
 type QuotaAction = "reserve" | "dispatch" | "finalize";
 
@@ -14,59 +14,15 @@ function isUuid(value: unknown): value is string {
     /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
-function readNamedKey(variable: string, fallback?: string): string {
-  const raw = Deno.env.get(variable);
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw);
-      if (typeof parsed.default === "string" && parsed.default) return parsed.default;
-    } catch {
-      // Continue to legacy fallback for projects that have not migrated key formats.
-    }
-  }
-  const legacy = fallback ? Deno.env.get(fallback) : undefined;
-  if (legacy) return legacy;
-  throw new Error(`Missing Supabase runtime key: ${variable}`);
-}
-
-const supabaseUrl = Deno.env.get("SUPABASE_URL");
-if (!supabaseUrl) throw new Error("SUPABASE_URL is not configured.");
-
-const publishableKey = readNamedKey("SUPABASE_PUBLISHABLE_KEYS", "SUPABASE_ANON_KEY");
-const secretKey = readNamedKey("SUPABASE_SECRET_KEYS", "SUPABASE_SERVICE_ROLE_KEY");
-
-const supabaseAdmin = createClient(supabaseUrl, secretKey, {
-  auth: {
-    persistSession: false,
-    autoRefreshToken: false,
-    detectSessionInUrl: false,
-  },
-});
-
-Deno.serve(async (request: Request) => {
+Deno.serve(withSupabase({ auth: "user" }, async (request, ctx) => {
   if (request.method !== "POST") {
     return jsonError(405, "METHOD_NOT_ALLOWED", "Gunakan POST.");
   }
 
-  const authorization = request.headers.get("Authorization");
-  if (!authorization?.startsWith("Bearer ")) {
+  const userId = ctx.userClaims?.sub;
+  if (!userId) {
     return jsonError(401, "UNAUTHENTICATED", "Sesi pengguna tidak valid.");
   }
-
-  const userClient = createClient(supabaseUrl, publishableKey, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-    },
-    global: { headers: { Authorization: authorization } },
-  });
-
-  const { data: userData, error: userError } = await userClient.auth.getUser();
-  if (userError || !userData.user) {
-    return jsonError(401, "UNAUTHENTICATED", "Sesi pengguna tidak valid.");
-  }
-  const userId = userData.user.id;
 
   let body: Record<string, unknown>;
   try {
@@ -80,10 +36,12 @@ Deno.serve(async (request: Request) => {
   }
 
   const action = body.action as QuotaAction;
+  const admin = ctx.supabaseAdmin;
 
   if (action === "reserve") {
     const operation = body.operation;
     const requestId = body.request_id;
+
     if (
       !["create_mission", "append_lessons", "other"].includes(String(operation)) ||
       !isUuid(requestId)
@@ -91,7 +49,7 @@ Deno.serve(async (request: Request) => {
       return jsonError(400, "INVALID_QUOTA_REQUEST", "Permintaan reservasi kuota tidak valid.");
     }
 
-    const { data, error } = await supabaseAdmin.rpc("reserve_ai_quota", {
+    const { data, error } = await admin.rpc("reserve_ai_quota", {
       p_user_id: userId,
       p_operation: operation,
       p_request_id: requestId,
@@ -112,10 +70,11 @@ Deno.serve(async (request: Request) => {
   }
 
   if (action === "dispatch") {
-    const { data, error } = await supabaseAdmin.rpc("mark_ai_provider_dispatched", {
+    const { data, error } = await admin.rpc("mark_ai_provider_dispatched", {
       p_usage_id: usageId,
       p_user_id: userId,
     });
+
     if (error) {
       return jsonError(
         error.code === "42501" ? 403 : 409,
@@ -144,7 +103,7 @@ Deno.serve(async (request: Request) => {
       return jsonError(400, "INVALID_FINALIZATION", "Data finalisasi kuota tidak valid.");
     }
 
-    const { data, error } = await supabaseAdmin.rpc("finalize_ai_usage", {
+    const { data, error } = await admin.rpc("finalize_ai_usage", {
       p_usage_id: usageId,
       p_user_id: userId,
       p_status: status,
@@ -165,5 +124,5 @@ Deno.serve(async (request: Request) => {
   }
 
   return jsonError(400, "UNKNOWN_ACTION", "Aksi kuota AI tidak dikenal.");
-});
+}));
 
