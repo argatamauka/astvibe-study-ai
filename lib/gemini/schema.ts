@@ -223,3 +223,53 @@ export function validateNextLessons(value: unknown, expectedTitles: string[]): G
   }
   return lessons;
 }
+
+
+export type HardQuizOutput = {
+  questions: GeminiQuizQuestion[];
+};
+
+export const hardQuizResponseSchema = {
+  type: "OBJECT",
+  properties: {
+    questions: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          question: { type: "STRING" },
+          options: { type: "ARRAY", items: { type: "STRING" } },
+          correct_index: { type: "INTEGER" },
+          explanation: { type: "STRING" },
+        },
+        required: ["question", "options", "correct_index", "explanation"],
+      },
+    },
+  },
+  required: ["questions"],
+} as const;
+
+export function validateHardQuizBatch(value: unknown): HardQuizOutput {
+  if (!isRecord(value) || !Array.isArray(value.questions) || value.questions.length !== 3) {
+    throw new HttpError(502, "Quiz Sulit harus berisi tepat 3 soal.", "INVALID_GEMINI_OUTPUT");
+  }
+  const questions = value.questions.map((item) => {
+    if (!isRecord(item) || !Array.isArray(item.options) || item.options.length !== 4 ||
+        item.options.some((option) => typeof option !== "string" || !option.trim())) {
+      throw new HttpError(502, "Setiap soal Quiz Sulit harus memiliki 4 opsi valid.", "INVALID_GEMINI_OUTPUT");
+    }
+    if (!Number.isInteger(item.correct_index) || Number(item.correct_index) < 0 || Number(item.correct_index) > 3) {
+      throw new HttpError(502, "Kunci jawaban Quiz Sulit tidak valid.", "INVALID_GEMINI_OUTPUT");
+    }
+    return {
+      question: requireString(item.question, "hard_quiz.question", 2_000),
+      options: item.options as string[],
+      correct_index: Number(item.correct_index),
+      explanation: requireString(item.explanation, "hard_quiz.explanation", 4_000),
+    };
+  });
+  if (new Set(questions.map((item) => item.question.trim().toLocaleLowerCase("id"))).size !== 3) {
+    throw new HttpError(502, "Soal Quiz Sulit harus berbeda satu sama lain.", "INVALID_GEMINI_OUTPUT");
+  }
+  return { questions };
+}
