@@ -803,6 +803,8 @@ window.AST_VIEWS = (function () {
     const currentQuizKey = `${mission.id}:${lesson.id}`;
     const selectedAnswers = pendingSelections[currentQuizKey] || lesson.last_answers || {};
     const passScore = (window.AST_CONFIG && window.AST_CONFIG.QUIZ_PASS_SCORE) || 2;
+    const lessonNote = state.notesByLesson?.[lesson.id] || '';
+    const readingSize = state.readingFontSize || 'md';
 
     const keyTermsHtml = Array.isArray(lesson.key_terms) && lesson.key_terms.length > 0
       ? `
@@ -975,6 +977,8 @@ window.AST_VIEWS = (function () {
 
     return `
       <section class="max-w-[1280px] mx-auto w-full px-4 sm:px-8 py-6 sm:py-8">
+        <div class="fixed top-0 left-0 right-0 z-40 h-1 bg-brand/10"><div id="reading-progress-fill" class="h-full bg-brand" style="width:0%"></div></div>
+        ${stats.percent === 100 ? '<div class="mb-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-300/60 p-4 text-emerald-800 dark:text-emerald-200 font-semibold">🎉 Mission selesai! Kamu sudah menuntaskan seluruh lesson. Pertahankan konsistensimu!</div>' : ''}
         <!-- Header Workspace -->
         <div class="ast-card p-5 sm:p-6 mb-6">
           <div class="flex flex-wrap items-center justify-between gap-3">
@@ -1000,11 +1004,6 @@ window.AST_VIEWS = (function () {
           <div class="mt-4 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
             <div class="max-w-3xl">
               <div class="flex flex-wrap items-center gap-2 mb-1">
-                ${
-                  mission.is_demo
-                    ? `<span class="px-2.5 py-0.5 rounded-full bg-[#FFF8E0] dark:bg-darkraised text-[#9A7400] dark:text-[#FFD666] text-[11px] font-bold uppercase">Contoh Demo</span>`
-                    : ''
-                }
                 <span class="text-xs font-semibold text-ink-muted dark:text-darkmuted">
                   ${stats.generated}/${stats.total} lesson dibuat
                 </span>
@@ -1080,11 +1079,23 @@ window.AST_VIEWS = (function () {
 
               ${keyTermsHtml}
 
-              <div class="lesson-prose">
+              <div class="flex items-center justify-end gap-1 mb-4">
+                <span class="text-[11px] text-ink-muted dark:text-darkmuted mr-2">Ukuran teks</span>
+                <button type="button" data-action="set-reading-size" data-size="sm" class="btn-outline min-h-[34px] px-3 text-xs ${readingSize === 'sm' ? 'border-brand text-brand' : ''}">A−</button>
+                <button type="button" data-action="set-reading-size" data-size="md" class="btn-outline min-h-[34px] px-3 text-xs ${readingSize === 'md' ? 'border-brand text-brand' : ''}">A</button>
+                <button type="button" data-action="set-reading-size" data-size="lg" class="btn-outline min-h-[34px] px-3 text-xs ${readingSize === 'lg' ? 'border-brand text-brand' : ''}">A+</button>
+              </div>
+              <div class="lesson-prose reading-size-${readingSize}">
                 ${renderLessonMarkdown(lesson.content_markdown)}
               </div>
 
               ${exampleHtml}
+              <section id="lesson-quick-note" class="mt-8 rounded-[22px] border border-hairline dark:border-darkborder p-5 sm:p-6">
+                <div class="flex items-center justify-between gap-3"><div><span class="font-accent text-xl font-bold text-brand">Quick Notes</span><h3 class="font-display-tight text-xl text-ink dark:text-darktext">Catatan Pribadi</h3></div><span id="lesson-note-status" class="text-xs text-ink-muted dark:text-darkmuted">Auto-save</span></div>
+                <p class="mt-1 text-xs text-ink-muted dark:text-darkmuted">Tulis pemahaman atau hal penting dari lesson ini. Catatan tersimpan di akunmu.</p>
+                <textarea id="lesson-quick-note-input" data-lesson-id="${escapeHtml(lesson.id)}" rows="4" maxlength="10000" class="ast-input mt-3 resize-y" placeholder="Tulis catatan pribadimu di sini...">${escapeHtml(lessonNote)}</textarea>
+                <p class="mt-2 text-[11px] text-ink-muted dark:text-darkmuted">Bonus +10 EXP satu kali per lesson jika catatan mencapai 12 karakter.</p>
+              </section>
             </div>
 
             ${quizHtml}
