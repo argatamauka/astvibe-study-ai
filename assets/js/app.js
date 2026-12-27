@@ -68,17 +68,10 @@
   async function syncCloudState() {
     if (!window.AST_AUTH?.request) return;
 
-    const cachedCloudIds = new Set(state.cachedCloudMissionIds || []);
-    const localDemos = state.missions.filter((mission) => mission.is_demo);
-    const legacyMissions = state.missions
-      .filter((mission) => !mission.is_demo && !cachedCloudIds.has(mission.id))
-      .map((mission) => ({ ...mission, is_local_legacy: true }));
-
-    const cloud = await window.AST_AUTH.request('/api/missions');
-    const cloudMissions = Array.isArray(cloud.missions) ? cloud.missions : [];
+    const cloud = await window.AST_AUTH.request('/api/missions', { method: 'GET' });
+    state.missions = Array.isArray(cloud.missions) ? cloud.missions : [];
     state.groups = Array.isArray(cloud.groups) ? cloud.groups : [];
-    state.cachedCloudMissionIds = cloudMissions.map((mission) => mission.id);
-    state.missions = [...cloudMissions, ...legacyMissions, ...localDemos];
+    state.cachedCloudMissionIds = state.missions.map((mission) => mission.id);
     saveState();
   }
 
@@ -471,50 +464,37 @@
     renderApp(false);
     try {
       if (mission.is_demo || mission.is_local_legacy) {
-        let correct = 0;
-        lesson.quiz.forEach((question, index) => {
-          if (Number(answers[index]) === question.correct_index) correct += 1;
+        throw new Error('Mission contoh/lokal tidak dapat dinilai. Muat Mission tersimpan dari database.');
+      }
+
+      const result = await window.AST_GEMINI.submitLessonQuiz({
+        missionId: mission.id,
+        lessonId: lesson.id,
+        answers,
+      });
+      lesson.last_answers = { ...selected };
+      lesson.last_score = Number(result.correct_answers || 0);
+      lesson.quiz_submitted = true;
+      lesson.last_attempt_passed = Boolean(result.passed);
+      lesson.is_completed = Boolean(result.passed || lesson.is_completed);
+
+      if (result.passed && Array.isArray(result.feedback)) {
+        result.feedback.forEach((item) => {
+          const question = lesson.quiz[Number(item.position) - 1];
+          if (!question) return;
+          question.correct_index = Number(item.correct_index);
+          question.explanation = String(item.explanation || '');
         });
-        lesson.last_answers = { ...selected };
-        lesson.last_score = correct;
-        lesson.quiz_submitted = true;
-        lesson.last_attempt_passed = correct >= QUIZ_PASS_SCORE;
-        if (correct >= QUIZ_PASS_SCORE) {
-          lesson.is_completed = true;
-          showToast(`Lulus! Skor kamu ${correct}/${lesson.quiz.length}. Lesson berikutnya terbuka!`, 'success');
-        } else {
-          showToast(`Skor ${correct}/${lesson.quiz.length}. Minimal ${QUIZ_PASS_SCORE}/3 benar — coba lagi.`, 'error');
-        }
+        showToast(`Lulus! Skor kamu ${lesson.last_score}/${lesson.quiz.length}. Lesson berikutnya terbuka!`, 'success');
       } else {
-        const result = await window.AST_GEMINI.submitLessonQuiz({
-          missionId: mission.id,
-          lessonId: lesson.id,
-          answers,
-        });
-        lesson.last_answers = { ...selected };
-        lesson.last_score = Number(result.correct_answers || 0);
-        lesson.quiz_submitted = true;
-        lesson.last_attempt_passed = Boolean(result.passed);
-        lesson.is_completed = Boolean(result.passed || lesson.is_completed);
+        showToast(`Skor ${lesson.last_score}/${lesson.quiz.length}. Kunci jawaban dibuka setelah kamu lulus 2/3.`, 'error');
+      }
 
-        if (result.passed && Array.isArray(result.feedback)) {
-          result.feedback.forEach((item) => {
-            const question = lesson.quiz[Number(item.position) - 1];
-            if (!question) return;
-            question.correct_index = Number(item.correct_index);
-            question.explanation = String(item.explanation || '');
-          });
-          showToast(`Lulus! Skor kamu ${lesson.last_score}/${lesson.quiz.length}. Lesson berikutnya terbuka!`, 'success');
-        } else {
-          showToast(`Skor ${lesson.last_score}/${lesson.quiz.length}. Kunci jawaban dibuka setelah kamu lulus 2/3.`, 'error');
-        }
-
-        const latest = await window.AST_AUTH.request('/api/missions', { method: 'GET' });
-        const refreshed = (latest.missions || []).find((item) => item.id === mission.id);
-        if (refreshed) {
-          const index = state.missions.findIndex((item) => item.id === mission.id);
-          if (index >= 0) state.missions[index] = refreshed;
-        }
+      const latest = await window.AST_AUTH.request('/api/missions', { method: 'GET' });
+      const refreshed = (latest.missions || []).find((item) => item.id === mission.id);
+      if (refreshed) {
+        const index = state.missions.findIndex((item) => item.id === mission.id);
+        if (index >= 0) state.missions[index] = refreshed;
       }
 
       saveState();
@@ -638,7 +618,7 @@
         if (!mission) return;
         openConfirmModal(
           'Hapus Mission?',
-          `Mission "${mission.title}" beserta seluruh progres kuisnya akan dihapus permanen dari browser ini.`,
+          `Mission "${mission.title}" beserta seluruh progres kuisnya akan dihapus permanen dari akun dan database.`,
           async () => {
             try {
               if (!mission.is_demo && !mission.is_local_legacy) {
@@ -713,25 +693,20 @@
         if (mission) {
           const previousGroupId = mission.group_id || '';
           const nextGroupId = e.target.value || '';
-          if (!mission.is_demo && !mission.is_local_legacy) {
-            window.AST_AUTH.request('/api/mission-group', {
-              method: 'POST',
-              body: JSON.stringify({
-                mission_id: mId,
-                group_id: nextGroupId || null,
-              }),
-            }).then(() => {
-              mission.group_id = nextGroupId;
-              saveState();
-              showToast('Grup mission diperbarui.', 'success');
-            }).catch((error) => {
-              e.target.value = previousGroupId;
-              showToast(error.message || 'Gagal memperbarui grup mission.', 'error');
-            });
-          } else {
-            mission.group_id = nextGroupId;
-            saveState();
-          }
+          window.AST_AUTH.request('/api/mission-group', {
+          method: 'POST',
+          body: JSON.stringify({
+            mission_id: mId,
+            group_id: nextGroupId || null,
+          }),
+        }).then(() => {
+          mission.group_id = nextGroupId;
+          saveState();
+          showToast('Grup mission diperbarui.', 'success');
+        }).catch((error) => {
+          e.target.value = previousGroupId;
+          showToast(error.message || 'Gagal memperbarui grup mission.', 'error');
+        });
         }
       }
     });
