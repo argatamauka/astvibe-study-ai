@@ -557,10 +557,10 @@ window.AST_VIEWS = (function () {
                   <div class="w-full h-2.5 rounded-full bg-[#E5E7EB] dark:bg-darkraised overflow-hidden"><div class="h-full rounded-full bg-brand transition-all duration-300" style="width:${stats.percent}%"></div></div>
                 </div>
                 <div class="mt-4 flex flex-wrap gap-1.5">
-                  <button type="button" data-action="open-flashcards" data-mission-id="${escapeHtml(mission.id)}" class="btn-outline min-h-[36px] px-2.5 text-[11px]">🃏 Flashcard</button>
-                  <button type="button" data-action="open-cheat-sheet" data-mission-id="${escapeHtml(mission.id)}" class="btn-outline min-h-[36px] px-2.5 text-[11px]">📄 Ringkasan</button>
-                  <button type="button" data-action="start-quiz-for-mission" data-mission-id="${escapeHtml(mission.id)}" class="btn-outline min-h-[36px] px-2.5 text-[11px]">🧠 Quiz</button>
-                  <button type="button" data-action="edit-mission" data-mission-id="${escapeHtml(mission.id)}" class="btn-outline min-h-[36px] px-2.5 text-[11px]">✎ Edit</button>
+                  <button type="button" data-action="open-flashcards" data-mission-id="${escapeHtml(mission.id)}" class="btn-outline min-h-[44px] px-2.5 text-[11px]">🃏 Flashcard</button>
+                  <button type="button" data-action="open-cheat-sheet" data-mission-id="${escapeHtml(mission.id)}" class="btn-outline min-h-[44px] px-2.5 text-[11px]">📄 Ringkasan</button>
+                  <button type="button" data-action="start-quiz-for-mission" data-mission-id="${escapeHtml(mission.id)}" class="btn-outline min-h-[44px] px-2.5 text-[11px]">🧠 Quiz</button>
+                  <button type="button" data-action="edit-mission" data-mission-id="${escapeHtml(mission.id)}" class="btn-outline min-h-[44px] px-2.5 text-[11px]">✎ Edit</button>
                 </div>
                 <button type="button" data-action="open-mission" data-mission-id="${escapeHtml(mission.id)}" class="btn-primary-sm w-full mt-4">${stats.completed === stats.total ? 'Tinjau Ulang Mission' : stats.completed > 0 ? 'Lanjutkan Belajar' : 'Mulai Belajar'}</button>
               </article>
@@ -881,16 +881,16 @@ window.AST_VIEWS = (function () {
         <!-- Header Workspace -->
         <div class="ast-card p-5 sm:p-6 mb-6">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <button type="button" data-nav="mission" class="btn-outline min-h-[40px] px-4 text-xs sm:text-sm">
+            <button type="button" data-nav="mission" class="btn-outline min-h-[44px] px-4 text-xs sm:text-sm">
               ← Kembali ke Daftar Mission
             </button>
             <div class="flex flex-wrap items-center gap-2">
-              <button type="button" data-action="open-flashcards" class="btn-outline min-h-[40px] px-3 text-xs">🃏 Flashcard</button>
-              <button type="button" data-action="open-cheat-sheet" class="btn-outline min-h-[40px] px-3 text-xs">📄 Ringkasan PDF</button>
-              <button type="button" data-action="scroll-to-note" class="btn-outline min-h-[40px] px-3 text-xs">📝 Catatan</button>
-              <button type="button" data-action="edit-mission" data-mission-id="${escapeHtml(mission.id)}" class="btn-outline min-h-[40px] px-3 text-xs">✎ Edit</button>
+              <button type="button" data-action="open-flashcards" class="btn-outline min-h-[44px] px-3 text-xs">🃏 Flashcard</button>
+              <button type="button" data-action="open-cheat-sheet" class="btn-outline min-h-[44px] px-3 text-xs">📄 Ringkasan PDF</button>
+              <button type="button" data-action="scroll-to-note" class="btn-outline min-h-[44px] px-3 text-xs">📝 Catatan</button>
+              <button type="button" data-action="edit-mission" data-mission-id="${escapeHtml(mission.id)}" class="btn-outline min-h-[44px] px-3 text-xs">✎ Edit</button>
               <label for="workspace-group-select" class="text-xs font-semibold text-ink-muted dark:text-darkmuted">Grup:</label>
-              <select id="workspace-group-select" data-mission-id="${escapeHtml(mission.id)}" class="ast-input min-h-[40px] py-1.5 text-xs sm:text-sm w-auto">
+              <select id="workspace-group-select" data-mission-id="${escapeHtml(mission.id)}" class="ast-input min-h-[44px] py-1.5 text-xs sm:text-sm w-auto">
                 <option value="" ${!mission.group_id ? 'selected' : ''}>Tanpa Grup</option>
                 ${state.groups
                   .map(
@@ -986,9 +986,9 @@ window.AST_VIEWS = (function () {
 
               <div class="flex items-center justify-end gap-1 mb-4">
                 <span class="text-[11px] text-ink-muted dark:text-darkmuted mr-2">Ukuran teks</span>
-                <button type="button" data-action="set-reading-size" data-size="sm" class="btn-outline min-h-[34px] px-3 text-xs ${readingSize === 'sm' ? 'border-brand text-brand' : ''}">A−</button>
-                <button type="button" data-action="set-reading-size" data-size="md" class="btn-outline min-h-[34px] px-3 text-xs ${readingSize === 'md' ? 'border-brand text-brand' : ''}">A</button>
-                <button type="button" data-action="set-reading-size" data-size="lg" class="btn-outline min-h-[34px] px-3 text-xs ${readingSize === 'lg' ? 'border-brand text-brand' : ''}">A+</button>
+                <button type="button" data-action="set-reading-size" data-size="sm" class="btn-outline min-h-[44px] px-3 text-xs ${readingSize === 'sm' ? 'border-brand text-brand' : ''}">A−</button>
+                <button type="button" data-action="set-reading-size" data-size="md" class="btn-outline min-h-[44px] px-3 text-xs ${readingSize === 'md' ? 'border-brand text-brand' : ''}">A</button>
+                <button type="button" data-action="set-reading-size" data-size="lg" class="btn-outline min-h-[44px] px-3 text-xs ${readingSize === 'lg' ? 'border-brand text-brand' : ''}">A+</button>
               </div>
               <div class="lesson-prose reading-size-${readingSize}">
                 ${renderLessonMarkdown(lesson.content_markdown)}
