@@ -1,6 +1,6 @@
 import { withSupabase } from "npm:@supabase/server@1";
 
-type QuotaAction = "reserve" | "dispatch" | "finalize";
+type QuotaAction = "reserve" | "dispatch" | "finalize" | "summary" | "detail";
 
 function jsonError(status: number, code: string, message: string) {
   return Response.json(
@@ -64,6 +64,38 @@ Deno.serve(withSupabase({ auth: "user" }, async (request, ctx) => {
       return jsonError(status, error.code || "AI_QUOTA_FAILED", error.message || "Reservasi kuota AI gagal.");
     }
     return Response.json({ data }, { headers: { "Cache-Control": "no-store" } });
+  }
+
+  if (action === "summary") {
+    const { data, error } = await admin.rpc("get_ai_quota_summary", {
+      p_user_id: userId,
+    });
+
+    if (error) {
+      return jsonError(
+        error.code === "42501" ? 403 : 503,
+        error.code || "AI_QUOTA_SUMMARY_FAILED",
+        error.message || "Ringkasan kuota AI gagal dimuat.",
+      );
+    }
+    return Response.json({ data }, { headers: { "Cache-Control": "no-store" } });
+  }
+
+  if (action === "detail") {
+    const usageId = typeof body.usage_id === "string" ? body.usage_id : "";
+    const detail = typeof body.detail === "string" ? body.detail.trim() : "";
+    if (!isUuid(usageId) || !detail || detail.length > 180) {
+      return jsonError(400, "INVALID_AI_USAGE_DETAIL", "Detail penggunaan AI tidak valid.");
+    }
+    const { data, error } = await admin.rpc("set_ai_usage_detail", {
+      p_user_id: userId,
+      p_usage_id: usageId,
+      p_detail: detail,
+    });
+    if (error) {
+      return jsonError(503, error.code || "AI_USAGE_DETAIL_FAILED", error.message || "Detail penggunaan AI gagal disimpan.");
+    }
+    return Response.json({ data: { updated: data === true } }, { headers: { "Cache-Control": "no-store" } });
   }
 
   const usageId = body.usage_id;
