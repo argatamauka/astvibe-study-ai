@@ -1054,7 +1054,16 @@ window.AST_VIEWS = (function () {
       ? '<img src="' + escapeHtml(profile.avatar_url) + '" alt="" class="w-10 h-10 rounded-full object-cover">'
       : '<span class="w-10 h-10 rounded-full bg-brand-wash text-brand-dark dark:bg-darkraised dark:text-brand flex items-center justify-center font-bold">' + escapeHtml((greetingName[0] || "A").toUpperCase()) + '</span>';
     const recentHtml = recent.length ? recent.map((event) => {
-      const reason = String(event.event_type || "Aktivitas belajar").replaceAll("_", " ");
+      const reasonLabels = {
+        quiz_passed: "Lulus kuis wajib lesson",
+        hard_quiz_correct: "Jawaban benar Quiz Sulit",
+        hard_quiz_perfect: "Bonus Quiz Sulit sempurna",
+        mission_generated: "Generate Mission baru",
+        lesson_generated: "Generate +2 Lesson",
+        note_written: "Menulis catatan pribadi",
+        flashcard_mastered: "Menguasai flashcard",
+      };
+      const reason = reasonLabels[event.event_type] || String(event.event_type || "Aktivitas belajar").replaceAll("_", " ");
       const date = event.created_at ? new Date(event.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "short" }) : "";
       return '<div class="flex items-center justify-between gap-3 py-3 border-b border-hairline dark:border-darkborder last:border-0"><div class="min-w-0"><p class="text-sm font-semibold text-ink dark:text-darktext capitalize">' + escapeHtml(reason) + '</p><p class="text-xs text-ink-muted dark:text-darkmuted">' + escapeHtml(date) + '</p></div><span class="text-sm font-bold text-emerald-600 dark:text-emerald-400">+' + Math.max(0, Number(event.points) || 0) + ' EXP</span></div>';
     }).join("") : '<p class="py-6 text-sm text-ink-muted dark:text-darkmuted text-center">Belum ada aktivitas EXP. Selesaikan lesson dan kuis untuk mulai mengumpulkannya.</p>';
