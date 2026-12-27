@@ -619,32 +619,26 @@
 
     // Reassign grup dari dalam workspace
     document.addEventListener('change', (e) => {
-      if (e.target.id === 'workspace-group-select') {
-        const mId = e.target.getAttribute('data-mission-id');
-        const mission = state.missions.find((m) => m.id === mId);
-        if (mission) {
-          const previousGroupId = mission.group_id || '';
-          const nextGroupId = e.target.value || '';
-          window.AST_AUTH.request('/api/mission-group', {
-              method: 'POST',
-              body: JSON.stringify({
-                mission_id: mId,
-                group_id: nextGroupId || null,
-              }),
-            }).then(() => {
-              mission.group_id = nextGroupId;
-              saveState();
-              showToast('Grup mission diperbarui.', 'success');
-            }).catch((error) => {
-              e.target.value = previousGroupId;
-              showToast(error.message || 'Gagal memperbarui grup mission.', 'error');
-            });
-          } else {
-            mission.group_id = nextGroupId;
-            saveState();
-          }
-        }
-      }
+      if (e.target.id !== 'workspace-group-select') return;
+      const missionId = e.target.getAttribute('data-mission-id');
+      const mission = state.missions.find((item) => item.id === missionId);
+      if (!mission) return;
+      const previousGroupId = mission.group_id || '';
+      const nextGroupId = e.target.value || '';
+      window.AST_AUTH.request('/api/mission-group', {
+        method: 'POST',
+        body: JSON.stringify({
+          mission_id: missionId,
+          group_id: nextGroupId || null,
+        }),
+      }).then(() => {
+        mission.group_id = nextGroupId;
+        saveState();
+        showToast('Grup mission diperbarui.', 'success');
+      }).catch((error) => {
+        e.target.value = previousGroupId;
+        showToast(error.message || 'Gagal memperbarui grup mission.', 'error');
+      });
     });
 
     // Re-init Motion engine saat modul ESM selesai dimuat
