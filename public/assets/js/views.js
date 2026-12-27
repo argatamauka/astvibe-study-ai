@@ -492,203 +492,97 @@ window.AST_VIEWS = (function () {
   }
 
   function renderMissionList(state) {
-    const groups = state.groups;
-    const selectedGroupId = state.selectedGroupId;
-
-    const filteredMissions = state.missions.filter((m) => {
-      if (selectedGroupId === 'all') return true;
-      if (selectedGroupId === 'none') return !m.group_id;
-      return m.group_id === selectedGroupId;
+    const groups = Array.isArray(state.groups) ? state.groups : [];
+    const missions = Array.isArray(state.missions) ? state.missions : [];
+    const selectedGroupId = state.selectedGroupId || 'all';
+    const search = String(state.missionSearch || '').trim().toLocaleLowerCase('id');
+    const filteredMissions = missions.filter((mission) => {
+      const matchesGroup = selectedGroupId === 'all'
+        ? true
+        : selectedGroupId === 'none'
+          ? !mission.group_id
+          : mission.group_id === selectedGroupId;
+      const matchesSearch = !search || (String(mission.title || '') + ' ' + String(mission.description || '')).toLocaleLowerCase('id').includes(search);
+      return matchesGroup && matchesSearch;
     });
-
-    const ungroupedCount = state.missions.filter((m) => !m.group_id).length;
+    const ungroupedCount = missions.filter((mission) => !mission.group_id).length;
+    const missionStats = missions.map(getMissionStats);
+    const totalLessonsDone = missionStats.reduce((sum, item) => sum + item.completed, 0);
+    const averageProgress = missionStats.length
+      ? Math.round(missionStats.reduce((sum, item) => sum + item.percent, 0) / missionStats.length)
+      : 0;
+    const streak = Number(state.dashboard?.streak?.current_streak ?? state.dashboard?.streak_count ?? 0);
 
     const filterPills = `
       <div class="flex flex-wrap items-center gap-2.5">
-        <button
-          type="button"
-          data-filter-group="all"
-          class="min-h-[42px] px-4 rounded-full text-sm font-semibold border transition-colors ${
-            selectedGroupId === 'all'
-              ? 'bg-brand text-white border-brand shadow-[0_3px_0_0_rgb(196,82,0)]'
-              : 'bg-white dark:bg-darksurface text-ink-body dark:text-darkmuted border-hairline dark:border-darkborder hover:border-brand'
-          }"
-        >
-          Semua Mission (${state.missions.length})
-        </button>
-
-        ${
-          ungroupedCount > 0 || groups.length > 0
-            ? `<button
-                type="button"
-                data-filter-group="none"
-                class="min-h-[42px] px-4 rounded-full text-sm font-semibold border transition-colors ${
-                  selectedGroupId === 'none'
-                    ? 'bg-brand text-white border-brand shadow-[0_3px_0_0_rgb(196,82,0)]'
-                    : 'bg-white dark:bg-darksurface text-ink-body dark:text-darkmuted border-hairline dark:border-darkborder hover:border-brand'
-                }"
-              >
-                Tanpa Grup (${ungroupedCount})
-              </button>`
-            : ''
-        }
-
-        ${groups
-          .map((g) => {
-            const count = state.missions.filter((m) => m.group_id === g.id).length;
-            const active = selectedGroupId === g.id;
-            return `
-              <div class="inline-flex items-center rounded-full border ${
-                active
-                  ? 'bg-brand text-white border-brand shadow-[0_3px_0_0_rgb(196,82,0)]'
-                  : 'bg-white dark:bg-darksurface text-ink-body dark:text-darkmuted border-hairline dark:border-darkborder'
-              }">
-                <button
-                  type="button"
-                  data-filter-group="${escapeHtml(g.id)}"
-                  class="min-h-[42px] pl-4 pr-2 text-sm font-semibold"
-                >
-                  ${escapeHtml(g.name)} (${count})
-                </button>
-                <button
-                  type="button"
-                  data-action="rename-group"
-                  data-group-id="${escapeHtml(g.id)}"
-                  aria-label="Ubah nama grup ${escapeHtml(g.name)}"
-                  class="w-8 h-8 mr-0.5 rounded-full flex items-center justify-center hover:bg-black/10 transition-colors"
-                >
-                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
-                </button>
-                <button
-                  type="button"
-                  data-action="delete-group"
-                  data-group-id="${escapeHtml(g.id)}"
-                  aria-label="Hapus grup ${escapeHtml(g.name)}"
-                  class="w-8 h-8 mr-1 rounded-full flex items-center justify-center hover:bg-black/10 transition-colors"
-                >
-                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
-              </div>
-            `;
-          })
-          .join('')}
-
-        <button
-          type="button"
-          data-action="open-create-group"
-          class="min-h-[42px] px-4 rounded-full text-sm font-semibold border border-dashed border-brand/60 text-brand-dark dark:text-brand hover:bg-brand-wash dark:hover:bg-darkraised transition-colors"
-        >
-          + Buat Grup
-        </button>
+        <button type="button" data-filter-group="all" class="min-h-[42px] px-4 rounded-full text-sm font-semibold border transition-colors ${selectedGroupId === 'all' ? 'bg-brand text-white border-brand shadow-[0_3px_0_0_rgb(196,82,0)]' : 'bg-white dark:bg-darksurface text-ink-body dark:text-darkmuted border-hairline dark:border-darkborder hover:border-brand'}">Semua Mission (${missions.length})</button>
+        ${ungroupedCount > 0 || groups.length > 0 ? `<button type="button" data-filter-group="none" class="min-h-[42px] px-4 rounded-full text-sm font-semibold border transition-colors ${selectedGroupId === 'none' ? 'bg-brand text-white border-brand shadow-[0_3px_0_0_rgb(196,82,0)]' : 'bg-white dark:bg-darksurface text-ink-body dark:text-darkmuted border-hairline dark:border-darkborder hover:border-brand'}">Tanpa Grup (${ungroupedCount})</button>` : ''}
+        ${groups.map((group) => {
+          const count = missions.filter((mission) => mission.group_id === group.id).length;
+          const active = selectedGroupId === group.id;
+          return `<div class="inline-flex items-center rounded-full border ${active ? 'bg-brand text-white border-brand shadow-[0_3px_0_0_rgb(196,82,0)]' : 'bg-white dark:bg-darksurface text-ink-body dark:text-darkmuted border-hairline dark:border-darkborder'}"><button type="button" data-filter-group="${escapeHtml(group.id)}" class="min-h-[42px] pl-4 pr-2 text-sm font-semibold">${escapeHtml(group.name)} (${count})</button><button type="button" data-action="rename-group" data-group-id="${escapeHtml(group.id)}" aria-label="Ubah nama grup ${escapeHtml(group.name)}" class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-black/10">✎</button><button type="button" data-action="delete-group" data-group-id="${escapeHtml(group.id)}" aria-label="Hapus grup ${escapeHtml(group.name)}" class="w-8 h-8 mr-1 rounded-full flex items-center justify-center hover:bg-black/10">×</button></div>`;
+        }).join('')}
+        <button type="button" data-action="open-create-group" class="min-h-[42px] px-4 rounded-full text-sm font-semibold border border-dashed border-brand/60 text-brand-dark dark:text-brand hover:bg-brand-wash dark:hover:bg-darkraised">+ Buat Grup</button>
       </div>
     `;
 
     let gridHtml = '';
-    if (filteredMissions.length === 0) {
-      gridHtml = `
-        <div data-motion-card class="ast-card p-8 sm:p-12 text-center max-w-2xl mx-auto mt-4">
-          <div class="w-16 h-16 mx-auto rounded-2xl bg-brand-wash dark:bg-darkraised flex items-center justify-center text-brand">
-            <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-            </svg>
-          </div>
-          <h2 class="mt-5 font-display-tight text-2xl text-ink dark:text-darktext">
-            ${state.missions.length === 0 ? 'Belum Ada Mission Belajar' : 'Belum Ada Mission di Grup Ini'}
-          </h2>
-          <p class="mt-2 text-sm sm:text-[15px] leading-relaxed text-ink-body dark:text-darkmuted max-w-md mx-auto">
-            Mulai buat peta belajar pertamamu. Mission yang kamu buat akan tersimpan di akun dan dapat dilanjutkan dari perangkat lain.
-          </p>
-          <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
-            <button type="button" data-action="open-generate-modal" class="btn-primary-sm">
-              + Generate Mission Baru
-            </button>
-          </div>
-        </div>
-      `;
+    if (!filteredMissions.length) {
+      const emptyTitle = !missions.length ? 'Belum Ada Mission Belajar' : search ? 'Mission Tidak Ditemukan' : 'Belum Ada Mission di Grup Ini';
+      const emptyText = !missions.length
+        ? 'Mulai buat peta belajar pertamamu. Mission tersimpan di akun dan dapat dilanjutkan dari perangkat lain.'
+        : search
+          ? 'Coba kata kunci lain atau hapus pencarian untuk melihat semua Mission.'
+          : 'Belum ada Mission di grup ini. Pilih grup lain atau buat Mission baru.';
+      gridHtml = `<div class="ast-card p-8 sm:p-12 text-center max-w-2xl mx-auto mt-4"><div class="w-16 h-16 mx-auto rounded-2xl bg-brand-wash dark:bg-darkraised flex items-center justify-center text-brand text-3xl">📚</div><h2 class="mt-5 font-display-tight text-2xl text-ink dark:text-darktext">${emptyTitle}</h2><p class="mt-2 text-sm leading-relaxed text-ink-body dark:text-darkmuted max-w-md mx-auto">${emptyText}</p>${!missions.length ? '<button type="button" data-action="open-generate-modal" class="btn-primary-sm mt-6">+ Generate Mission Baru</button>' : ''}</div>`;
     } else {
       gridHtml = `
         <div class="grid md:grid-cols-2 xl:grid-cols-3 gap-5">
-          ${filteredMissions
-            .map((mission) => {
-              const stats = getMissionStats(mission);
-              const group = groups.find((g) => g.id === mission.group_id);
-              return `
-                <article data-motion-card data-motion-hover class="ast-card p-6 flex flex-col">
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="flex flex-wrap items-center gap-1.5">
-                      ${
-                        mission.is_demo
-                          ? `<span class="px-2.5 py-0.5 rounded-full bg-[#FFF8E0] dark:bg-darkraised text-[#9A7400] dark:text-[#FFD666] text-[11px] font-bold uppercase">Demo</span>`
-                          : ''
-                      }
-                      <span class="px-2.5 py-0.5 rounded-full bg-brand-wash dark:bg-darkraised text-brand-dark dark:text-brand text-[11px] font-semibold">
-                        ${group ? escapeHtml(group.name) : 'Tanpa Grup'}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      data-action="delete-mission"
-                      data-mission-id="${escapeHtml(mission.id)}"
-                      aria-label="Hapus mission ${escapeHtml(mission.title)}"
-                      class="w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-ink-muted hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
-                    >
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                    </button>
+          ${filteredMissions.map((mission) => {
+            const stats = getMissionStats(mission);
+            const group = groups.find((item) => item.id === mission.group_id);
+            return `
+              <article data-motion-card data-motion-hover class="ast-card p-5 sm:p-6 flex flex-col">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="px-2.5 py-1 rounded-full bg-brand-wash dark:bg-darkraised text-brand-dark dark:text-brand text-[11px] font-semibold">${group ? escapeHtml(group.name) : 'Tanpa Grup'}</span>
+                    ${stats.percent === 100 ? '<span class="px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold">★ Tuntas</span>' : ''}
                   </div>
-
-                  <h3 class="mt-3 font-display font-bold text-xl text-ink dark:text-darktext leading-snug">
-                    ${escapeHtml(mission.title)}
-                  </h3>
-                  <p class="mt-2 text-sm text-ink-body dark:text-darkmuted line-clamp-2 flex-1">
-                    ${escapeHtml(mission.description)}
-                  </p>
-
-                  <div class="mt-5">
-                    <div class="flex items-center justify-between text-xs font-semibold mb-1.5">
-                      <span class="text-ink-muted dark:text-darkmuted">
-                        Selesai ${stats.completed}/${stats.total} • Dibuat ${stats.generated}/${stats.total}
-                      </span>
-                      <span class="text-brand">${stats.percent}%</span>
-                    </div>
-                    <div class="w-full h-2.5 rounded-full bg-[#E5E7EB] dark:bg-darkraised overflow-hidden">
-                      <div class="h-full rounded-full bg-brand transition-all duration-300" style="width: ${stats.percent}%;"></div>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    data-action="open-mission"
-                    data-mission-id="${escapeHtml(mission.id)}"
-                    class="btn-primary-sm w-full mt-5"
-                  >
-                    ${stats.completed === stats.total ? 'Tinjau Ulang Mission' : stats.completed > 0 ? 'Lanjutkan Belajar' : 'Mulai Belajar'}
-                  </button>
-                </article>
-              `;
-            })
-            .join('')}
+                  <button type="button" data-action="delete-mission" data-mission-id="${escapeHtml(mission.id)}" aria-label="Hapus mission ${escapeHtml(mission.title)}" class="w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-ink-muted hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40">×</button>
+                </div>
+                <h3 class="mt-3 font-display font-bold text-xl text-ink dark:text-darktext leading-snug">${escapeHtml(mission.title)}</h3>
+                <p class="mt-2 text-sm text-ink-body dark:text-darkmuted line-clamp-2 flex-1">${escapeHtml(mission.description)}</p>
+                <div class="mt-5">
+                  <div class="flex items-center justify-between text-xs font-semibold mb-1.5"><span class="text-ink-muted dark:text-darkmuted">Lesson ${stats.completed}/${stats.total} tuntas</span><span class="text-brand">${stats.percent}%</span></div>
+                  <div class="w-full h-2.5 rounded-full bg-[#E5E7EB] dark:bg-darkraised overflow-hidden"><div class="h-full rounded-full bg-brand transition-all duration-300" style="width:${stats.percent}%"></div></div>
+                </div>
+                <div class="mt-4 flex flex-wrap gap-1.5">
+                  <button type="button" data-action="open-flashcards" data-mission-id="${escapeHtml(mission.id)}" class="btn-outline min-h-[36px] px-2.5 text-[11px]">🃏 Flashcard</button>
+                  <button type="button" data-action="open-cheat-sheet" data-mission-id="${escapeHtml(mission.id)}" class="btn-outline min-h-[36px] px-2.5 text-[11px]">📄 Ringkasan</button>
+                  <button type="button" data-action="start-quiz-for-mission" data-mission-id="${escapeHtml(mission.id)}" class="btn-outline min-h-[36px] px-2.5 text-[11px]">🧠 Quiz</button>
+                  <button type="button" data-action="edit-mission" data-mission-id="${escapeHtml(mission.id)}" class="btn-outline min-h-[36px] px-2.5 text-[11px]">✎ Edit</button>
+                </div>
+                <button type="button" data-action="open-mission" data-mission-id="${escapeHtml(mission.id)}" class="btn-primary-sm w-full mt-4">${stats.completed === stats.total ? 'Tinjau Ulang Mission' : stats.completed > 0 ? 'Lanjutkan Belajar' : 'Mulai Belajar'}</button>
+              </article>
+            `;
+          }).join('')}
         </div>
       `;
     }
 
     return `
-      <section class="max-w-[1200px] mx-auto w-full px-5 sm:px-8 lg:px-12 py-8 sm:py-10 space-y-7">
+      <section class="max-w-[1200px] mx-auto w-full px-5 sm:px-8 lg:px-12 py-8 sm:py-10 space-y-6">
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
-            <h1 class="font-display-tight text-[32px] sm:text-[38px] text-ink dark:text-darktext">
-              Daftar Mission
-            </h1>
-            <p class="mt-1 text-sm sm:text-[15px] text-ink-muted dark:text-darkmuted">
-              Kelompokkan mata kuliah ke dalam grup dan lanjutkan progres curi start belajarmu.
-            </p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2.5">
-            <button type="button" data-action="open-generate-modal" class="btn-primary-sm">
-              + Generate Mission
-            </button>
-          </div>
+          <div><h1 class="font-display-tight text-[32px] sm:text-[38px] text-ink dark:text-darktext">Daftar Mission</h1><p class="mt-1 text-sm sm:text-[15px] text-ink-muted dark:text-darkmuted">Kelompokkan mata kuliah ke dalam grup dan lanjutkan progres curi start belajarmu.</p></div>
+          <button type="button" data-action="open-generate-modal" class="btn-primary-sm">+ Generate Mission</button>
         </div>
-
+        <div class="grid grid-cols-2 xl:grid-cols-4 gap-3">
+          <div class="ast-card p-4"><p class="text-xs text-ink-muted dark:text-darkmuted">Total Mission</p><p class="mt-1 font-display-tight text-2xl text-ink dark:text-darktext">${missions.length}</p></div>
+          <div class="ast-card p-4"><p class="text-xs text-ink-muted dark:text-darkmuted">Lesson Tuntas</p><p class="mt-1 font-display-tight text-2xl text-ink dark:text-darktext">${totalLessonsDone}</p></div>
+          <div class="ast-card p-4"><p class="text-xs text-ink-muted dark:text-darkmuted">Rata-rata Progres</p><p class="mt-1 font-display-tight text-2xl text-ink dark:text-darktext">${averageProgress}%</p></div>
+          <div class="ast-card p-4"><p class="text-xs text-ink-muted dark:text-darkmuted">Streak Belajar</p><p class="mt-1 font-display-tight text-2xl text-ink dark:text-darktext">🔥 ${streak} hari</p></div>
+        </div>
+        <div class="relative"><input id="mission-search" class="ast-input pl-11" type="search" placeholder="Cari judul atau topik Mission..." value="${escapeHtml(state.missionSearch || '')}" /><span class="absolute left-4 top-1/2 -translate-y-1/2 text-ink-muted">⌕</span></div>
         ${filterPills}
         ${gridHtml}
       </section>
