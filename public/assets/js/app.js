@@ -236,7 +236,7 @@ async function loadDashboardSummary() {
       main.innerHTML = window.AST_VIEWS.renderMissionList(state);
     }
     if (scrollTop) window.AST_ANIM.jumpToTopInstant();
-    requestAnimationFrame(() => window.AST_ANIM.initViewAnimations(main));
+    requestAnimationFrame(() => { window.AST_ANIM.initViewAnimations(main); updateReadingProgress(); });
   }
 
   function navigateTo(view) {
@@ -244,6 +244,7 @@ async function loadDashboardSummary() {
     state.view = view;
     state.mobileLessonListOpen = false;
     if (view !== 'workspace') state.activeMissionId = null;
+    if (view === 'workspace' && state.activeMissionId) void loadWorkspaceSupport(state.activeMissionId);
     if (view === 'dashboard' || view === 'limit') void Promise.all([loadDashboardSummary(), loadAiQuotaSummary()]).catch((error) => {
       showToast(error.message || 'Gagal memuat ringkasan dashboard.', 'error');
     });
@@ -794,6 +795,59 @@ async function generateHardQuizBatch() {
         }
       } else if (action === 'submit-hard-quiz') {
         void submitHardQuizBatch();
+      } else if (action === 'open-flashcards') {
+        openFlashcardsModal();
+      } else if (action === 'close-flashcards') {
+        document.getElementById('modal-flashcards')?.classList.add('hidden');
+      } else if (action === 'flip-flashcard') {
+        state.flashcards.flipped = !state.flashcards.flipped;
+        renderFlashcardModal();
+      } else if (action === 'shuffle-flashcards') {
+        for (let i = state.flashcards.cards.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [state.flashcards.cards[i], state.flashcards.cards[j]] = [state.flashcards.cards[j], state.flashcards.cards[i]];
+        }
+        state.flashcards.index = 0; state.flashcards.flipped = false; renderFlashcardModal();
+      } else if (action === 'toggle-unmastered-flashcards') {
+        state.flashcards.filterUnmastered = !state.flashcards.filterUnmastered;
+        state.flashcards.index = 0; state.flashcards.flipped = false; renderFlashcardModal();
+      } else if (action === 'next-flashcard') {
+        const visibleCards = getVisibleFlashcards();
+        state.flashcards.index = visibleCards.length ? (state.flashcards.index + 1) % visibleCards.length : 0;
+        state.flashcards.flipped = false; renderFlashcardModal();
+      } else if (action === 'master-flashcard') {
+        const card = getVisibleFlashcards()[state.flashcards.index];
+        if (card && !card.is_mastered) {
+          void window.AST_AUTH.request('/api/flashcards/progress', { method: 'POST', body: JSON.stringify({ mission_id: state.flashcards.missionId, lesson_id: card.lesson_id, term_index: card.term_index, is_mastered: true }) }).then(async (response) => {
+            card.is_mastered = true;
+            if (response.progress?.xp_awarded) { await loadDashboardSummary(); showToast('+5 EXP · Istilah berhasil dikuasai!', 'success'); }
+            else showToast('Flashcard ditandai Paham.', 'success');
+            renderFlashcardModal();
+          }).catch((error) => showToast(error.message || 'Progres flashcard gagal disimpan.', 'error'));
+        }
+      } else if (action === 'open-cheat-sheet') {
+        openCheatSheetModal();
+      } else if (action === 'close-cheat-sheet') {
+        document.getElementById('modal-cheat-sheet')?.classList.add('hidden');
+      } else if (action === 'copy-cheat-sheet') {
+        const text = document.getElementById('cheat-sheet-content')?.innerText || '';
+        navigator.clipboard?.writeText(text).then(() => showToast('Ringkasan berhasil disalin.', 'success')).catch(() => showToast('Clipboard tidak tersedia di browser ini.', 'error'));
+      } else if (action === 'print-cheat-sheet') {
+        window.print();
+      } else if (action === 'scroll-to-note') {
+        document.getElementById('lesson-quick-note')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        document.getElementById('lesson-quick-note-input')?.focus({ preventScroll: true });
+      } else if (action === 'set-reading-size') {
+        const size = actionBtn.getAttribute('data-size');
+        if (!['sm','md','lg'].includes(size)) return;
+        state.readingFontSize = size;
+        localStorage.setItem('astvibe-reading-size', size);
+        const prose = document.querySelector('.lesson-prose');
+        if (prose) prose.classList.remove('reading-size-sm','reading-size-md','reading-size-lg'), prose.classList.add('reading-size-' + size);
+        document.querySelectorAll('[data-action="set-reading-size"]').forEach((button) => button.classList.toggle('border-brand', button.getAttribute('data-size') === size));
+      } else if (action === 'copy-example-code') {
+        const code = document.getElementById('lesson-example-code')?.innerText || '';
+        navigator.clipboard?.writeText(code).then(() => showToast('Contoh berhasil disalin.', 'success')).catch(() => showToast('Clipboard tidak tersedia di browser ini.', 'error'));
       } else if (action === 'sign-out') {
         void window.AST_AUTH.signOut();
       } else if (action === 'open-generate-modal') {
@@ -838,6 +892,7 @@ async function generateHardQuizBatch() {
         state.view = 'workspace';
         state.mobileLessonListOpen = false;
         renderApp(true);
+        void loadWorkspaceSupport(mId);
       } else if (action === 'delete-mission') {
         const mId = actionBtn.getAttribute('data-mission-id');
         const mission = state.missions.find((m) => m.id === mId);
@@ -906,6 +961,18 @@ async function generateHardQuizBatch() {
         renderApp(false);
       }
     });
+
+    document.addEventListener('input', (e) => {
+      if (e.target?.id === 'lesson-quick-note-input') scheduleLessonNoteSave(e.target);
+    });
+    document.addEventListener('focusout', (e) => {
+      if (e.target?.id === 'lesson-quick-note-input' && noteSaveTimer) {
+        clearTimeout(noteSaveTimer);
+        noteSaveTimer = null;
+        void saveLessonNote(e.target);
+      }
+    });
+    window.addEventListener('scroll', updateReadingProgress, { passive: true });
 
     // Reassign grup dari dalam workspace
     document.addEventListener('change', (e) => {
