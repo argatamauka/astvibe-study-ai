@@ -369,8 +369,10 @@ async function loadDashboardSummary() {
       state.activeMissionId = newMission.id;
       state.activeLessonIndex = 0;
       state.view = 'workspace';
+      await Promise.all([loadDashboardSummary(), loadAiQuotaSummary()]);
       renderApp(true);
-      showToast('Mission baru dan 3 lesson awal berhasil dibuat!', 'success');
+      void loadWorkspaceSupport(newMission.id);
+      showToast('Mission baru dan 3 lesson awal berhasil dibuat! +25 EXP', 'success');
     } catch (err) {
       errBox.textContent = err.message || 'Terjadi kesalahan saat generate mission.';
       errBox.classList.remove('hidden');
@@ -397,7 +399,9 @@ async function loadDashboardSummary() {
       state.missions[index] = result.mission;
       state.cachedCloudMissionIds = state.missions.map((item) => item.id).filter(Boolean);
       saveState();
-      showToast(`${(result.lessons || []).length} lesson berikutnya berhasil ditambahkan!`, 'success');
+      await Promise.all([loadDashboardSummary(), loadAiQuotaSummary()]);
+      await loadWorkspaceSupport(mission.id);
+      showToast(`${(result.lessons || []).length} lesson berikutnya berhasil ditambahkan! +15 EXP`, 'success');
     } catch (error) {
       showToast(error.message || 'Gagal menambah lesson baru.', 'error');
     } finally {
@@ -490,6 +494,7 @@ async function loadDashboardSummary() {
         freshLesson.last_attempt_passed = Boolean(result.passed);
       }
       saveState();
+      await loadDashboardSummary();
       showToast(result.passed
         ? `Lulus! Skor kamu ${Number(result.correct_answers || 0)}/3 · +${Number(result.xp_awarded || 0)} EXP. Lesson berikutnya terbuka!`
         : `Skor ${Number(result.correct_answers || 0)}/3. Minimal 2/3 benar — coba lagi.`,
