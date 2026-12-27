@@ -134,3 +134,15 @@ export async function finalizeAiUsage(
 export async function getAiQuotaSummary(context: QuotaContext) {
   return callQuotaFunction(context, { action: "summary" });
 }
+
+export async function setAiUsageDetail(
+  context: QuotaContext,
+  usageId: string,
+  detail: string,
+) {
+  return callQuotaFunction(context, {
+    action: "detail",
+    usage_id: usageId,
+    detail,
+  });
+}
