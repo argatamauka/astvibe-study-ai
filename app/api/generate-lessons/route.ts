@@ -94,6 +94,12 @@ export async function POST(request: Request) {
       throw new HttpError(422, "Lesson baru gagal disimpan. Silakan coba lagi.", "LESSON_PERSIST_FAILED");
     }
 
+    const { data: xpAwarded, error: xpError } = await context.supabase.rpc('award_astvibe_xp', {
+      p_event_type: 'lesson_generated',
+      p_source_id: reservation.usageId,
+    });
+    if (xpError) console.error('Lesson EXP award failed:', xpError.code, xpError.message);
+
     usageFinalized = await finalizeAiUsage(quota, {
       usageId: reservation.usageId,
       userId,
@@ -115,7 +121,7 @@ export async function POST(request: Request) {
     if (updatedBundleError || !updatedBundle) {
       console.error("Lessons were saved but could not be reloaded:", updatedBundleError?.code, updatedBundleError?.message);
       return Response.json(
-        { mission_id: missionId, reload_required: true, usage_finalized: usageFinalized },
+        { mission_id: missionId, reload_required: true, usage_finalized: usageFinalized, xp_awarded: Boolean(xpAwarded) },
         { headers: { "Cache-Control": "private, no-store" } },
       );
     }
@@ -128,6 +134,7 @@ export async function POST(request: Request) {
         usage: {
           remaining_today: reservation.remainingToday,
           finalized: usageFinalized,
+          xp_awarded: Boolean(xpAwarded),
         },
       },
       { headers: { "Cache-Control": "private, no-store" } },
