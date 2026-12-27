@@ -450,7 +450,7 @@ window.AST_VIEWS = (function () {
             },
             {
               q: 'Apakah data Mission dan progres saya tersimpan?',
-              a: 'Pada versi preview statis ini, seluruh grup, mission, dan progres kuis tersimpan otomatis di localStorage browser kamu sehingga tetap aman saat halaman di-refresh.',
+              a: 'Mission, lesson, catatan, dan progres belajarmu tersimpan di akun Supabase sehingga dapat dilanjutkan dari perangkat lain.',
             },
           ]
             .map(
