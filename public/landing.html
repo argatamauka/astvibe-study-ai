@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="id" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="ASTvibe Study AI membantu mahasiswa curi start mata kuliah dengan Mission belajar terstruktur." />
+  <title>ASTvibe Study AI — Curi Start Mata Kuliah Lebih Terarah</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Poppins:wght@400;500;600;700&family=Quicksand:wght@700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="./assets/js/tailwind-config.js"></script>
+  <link rel="stylesheet" href="./assets/css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.min.js" defer></script>
+  <script src="./assets/js/config.js" defer></script>
+  <script src="./assets/js/utils.js" defer></script>
+  <script src="./assets/js/views.js" defer></script>
+  <script src="./assets/js/landing.js" defer></script>
+</head>
+<body class="min-h-screen antialiased selection:bg-[#FFF3EB] selection:text-[#C45200]">
+  <header class="sticky top-0 z-40 h-[68px] px-5 sm:px-8 flex items-center justify-between bg-white/95 dark:bg-darksurface/95 backdrop-blur border-b border-hairline dark:border-darkborder">
+    <div class="font-display font-bold text-[21px] sm:text-[23px] tracking-[-0.03em] text-ink dark:text-darktext">ASTvibe <span class="text-brand">Study AI</span></div>
+    <button type="button" id="landing-theme-toggle" aria-label="Ganti tema" title="Ganti tema" class="w-11 h-11 rounded-full flex items-center justify-center border border-hairline dark:border-darkborder text-ink dark:text-darktext hover:bg-brand-wash dark:hover:bg-darkraised">
+      <svg id="landing-theme-icon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+    </button>
+  </header>
+  <main id="landing-main"></main>
+  <script>
+    document.addEventListener('click', (event) => {
+      const action = event.target.closest('[data-action]')?.getAttribute('data-action');
+      if (action === 'go-to-login') window.location.href = '/login';
+      if (action === 'scroll-to-anatomy') document.getElementById('anatomi-lesson')?.scrollIntoView({ behavior: 'smooth' });
+    });
+  </script>
+</body>
+</html>
