@@ -485,7 +485,7 @@ async function loadDashboardSummary() {
       }
       saveState();
       showToast(result.passed
-        ? `Lulus! Skor kamu ${Number(result.correct_answers || 0)}/3. Lesson berikutnya terbuka!`
+        ? `Lulus! Skor kamu ${Number(result.correct_answers || 0)}/3 · +${Number(result.xp_awarded || 0)} EXP. Lesson berikutnya terbuka!`
         : `Skor ${Number(result.correct_answers || 0)}/3. Minimal 2/3 benar — coba lagi.`,
         result.passed ? 'success' : 'error');
     } catch (error) {
