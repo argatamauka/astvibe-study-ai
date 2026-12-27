@@ -61,7 +61,7 @@
     }
   }
 
-  async async function syncCloudState() {
+  async function syncCloudState() {
     if (!window.AST_AUTH?.request) throw new Error('Sesi autentikasi belum siap.');
     const cloud = await window.AST_AUTH.request('/api/missions', { method: 'GET' });
     state.missions = Array.isArray(cloud.missions) ? cloud.missions : [];
