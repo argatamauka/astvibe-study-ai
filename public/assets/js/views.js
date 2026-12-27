@@ -1120,11 +1120,11 @@ window.AST_VIEWS = (function () {
     }
     const ranks = [
       [1, "Pemula Curi Start"],
-      [3, "Pembelajar Aktif"],
-      [5, "Penakluk Silabus"],
-      [8, "Strategis Kuliah"],
-      [12, "Master Curi Start"],
-      [18, "Grandmaster Akademik"],
+      [2, "Pembelajar Aktif"],
+      [3, "Penakluk Silabus"],
+      [5, "Strategis Kuliah"],
+      [7, "Master Curi Start"],
+      [10, "Grandmaster Akademik"],
     ];
     let rank = ranks[0][1];
     for (const [minLevel, label] of ranks) if (level >= minLevel) rank = label;
