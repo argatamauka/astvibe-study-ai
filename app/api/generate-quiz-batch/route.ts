@@ -79,6 +79,7 @@ export async function POST(request: Request) {
     const { data: batch, error: persistError } = await context.supabase.rpc("create_hard_quiz_batch", {
       p_mission_id: missionId,
       p_session_id: sessionId,
+      p_usage_id: reservation.usageId,
       p_batch_number: batchNumber,
       p_model: generated.model,
       p_questions: valid.questions,
