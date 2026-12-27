@@ -19,7 +19,9 @@ Deno.serve(withSupabase({ auth: "user" }, async (request, ctx) => {
     return jsonError(405, "METHOD_NOT_ALLOWED", "Gunakan POST.");
   }
 
-  const userId = ctx.userClaims?.sub;
+  // @supabase/server normalizes the authenticated identity as userClaims.id.
+  // The raw JWT subject is available on jwtClaims.sub, not userClaims.sub.
+  const userId = ctx.userClaims?.id;
   if (!userId) {
     return jsonError(401, "UNAUTHENTICATED", "Sesi pengguna tidak valid.");
   }
@@ -125,4 +127,3 @@ Deno.serve(withSupabase({ auth: "user" }, async (request, ctx) => {
 
   return jsonError(400, "UNKNOWN_ACTION", "Aksi kuota AI tidak dikenal.");
 }));
-
