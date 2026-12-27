@@ -270,10 +270,6 @@
   }
 
   // ---------- Aksi Mission & Demo ----------
-  function loadDemoAndOpen() {
-    showToast('Mode demo lokal dinonaktifkan. Buat Mission agar progres tersimpan di akunmu.', 'info');
-  }
-
   async function handleGenerateMissionSubmit(e) {
     e.preventDefault();
     if (state.isGeneratingMission) return;
@@ -305,7 +301,7 @@
       if (!newMission?.id) throw new Error('Database tidak mengembalikan mission yang valid.');
       state.missions.unshift(newMission);
       state.cachedCloudMissionIds = state.missions
-        .filter((mission) => !mission.is_demo && !mission.is_local_legacy)
+        .filter(Boolean)
         .map((mission) => mission.id);
       saveState();
       document.getElementById('form-generate-mission').reset();
@@ -512,8 +508,7 @@
 
       if (action === 'open-generate-modal') {
         openGenerateMissionModal();
-      } else if (action === 'load-demo-and-open') {
-        loadDemoAndOpen();
+
       } else if (action === 'scroll-to-anatomy') {
         window.AST_ANIM.smoothScrollTo('#anatomi-lesson', -20);
       } else if (action === 'open-create-group') {
@@ -559,17 +554,13 @@
         if (!mission) return;
         openConfirmModal(
           'Hapus Mission?',
-          `Mission "${mission.title}" beserta seluruh progres kuisnya akan dihapus permanen dari browser ini.`,
+          `Mission "${mission.title}" beserta seluruh progres kuisnya akan dihapus permanen dari akunmu.`,
           async () => {
             try {
-              if (!mission.is_demo && !mission.is_local_legacy) {
-                await window.AST_AUTH.request(`/api/missions/${encodeURIComponent(mId)}`, {
-                  method: 'DELETE',
-                });
-              }
+              await window.AST_AUTH.request(`/api/missions/${encodeURIComponent(mId)}`, { method: 'DELETE' });
               state.missions = state.missions.filter((m) => m.id !== mId);
               state.cachedCloudMissionIds = state.missions
-                .filter((item) => !item.is_demo && !item.is_local_legacy)
+                .filter(Boolean)
                 .map((item) => item.id);
               saveState();
               renderApp(false);
@@ -634,8 +625,7 @@
         if (mission) {
           const previousGroupId = mission.group_id || '';
           const nextGroupId = e.target.value || '';
-          if (!mission.is_demo && !mission.is_local_legacy) {
-            window.AST_AUTH.request('/api/mission-group', {
+          window.AST_AUTH.request('/api/mission-group', {
               method: 'POST',
               body: JSON.stringify({
                 mission_id: mId,
