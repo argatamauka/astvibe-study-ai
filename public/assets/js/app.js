@@ -827,7 +827,9 @@ function updateQuotaCountdown() {
       } else if (action === 'submit-hard-quiz') {
         void submitHardQuizBatch(Number(actionBtn.getAttribute('data-batch-index')));
       } else if (action === 'open-flashcards') {
-        openFlashcardsModal(actionBtn.getAttribute('data-mission-id'));
+        const targetMissionId = actionBtn.getAttribute('data-mission-id');
+        if (targetMissionId) void loadWorkspaceSupport(targetMissionId).then(() => openFlashcardsModal(targetMissionId));
+        else openFlashcardsModal();
       } else if (action === 'close-flashcards') {
         document.getElementById('modal-flashcards')?.classList.add('hidden');
       } else if (action === 'flip-flashcard') {
@@ -857,7 +859,9 @@ function updateQuotaCountdown() {
           }).catch((error) => showToast(error.message || 'Progres flashcard gagal disimpan.', 'error'));
         }
       } else if (action === 'open-cheat-sheet') {
-        openCheatSheetModal(actionBtn.getAttribute('data-mission-id'));
+        const targetMissionId = actionBtn.getAttribute('data-mission-id');
+        if (targetMissionId) void loadWorkspaceSupport(targetMissionId).then(() => openCheatSheetModal(targetMissionId));
+        else openCheatSheetModal();
       } else if (action === 'edit-mission') {
         openEditMissionModal(actionBtn.getAttribute('data-mission-id'));
       } else if (action === 'close-edit-mission') {
