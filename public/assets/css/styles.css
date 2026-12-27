@@ -421,3 +421,24 @@ html.dark .lesson-prose code {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* ASTvibe Gemini prototype additions: 3D flashcards, reading scale, print sheet */
+.lesson-prose.reading-size-sm { font-size: 0.94rem; }
+.lesson-prose.reading-size-md { font-size: 1rem; }
+.lesson-prose.reading-size-lg { font-size: 1.12rem; }
+.flashcard-scene { perspective: 1200px; min-height: 260px; cursor: pointer; }
+.flashcard-inner { position: relative; min-height: 260px; transform-style: preserve-3d; transition: transform 650ms cubic-bezier(.2,.75,.25,1); }
+.flashcard-inner.is-flipped { transform: rotateY(180deg); }
+.flashcard-face { position: absolute; inset: 0; min-height: 260px; padding: 2rem; border: 1px solid var(--border, #DCE9F5); border-radius: 24px; backface-visibility: hidden; -webkit-backface-visibility: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; text-align: center; background: var(--surface, #FFFFFF); }
+.flashcard-back { transform: rotateY(180deg); background: #FFF3EB; }
+.dark .flashcard-back { background: #2F2924; }
+@media print {
+  body * { visibility: hidden !important; }
+  #modal-cheat-sheet, #modal-cheat-sheet * { visibility: visible !important; }
+  #modal-cheat-sheet { display: block !important; position: absolute !important; inset: 0 !important; padding: 0 !important; background: white !important; overflow: visible !important; }
+  #modal-cheat-sheet > div { max-width: none !important; max-height: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; overflow: visible !important; }
+  #cheat-sheet-content { overflow: visible !important; }
+  #modal-cheat-sheet button { display: none !important; }
+  .flashcard-scene { display: none !important; }
+}
