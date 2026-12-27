@@ -45,7 +45,7 @@ Deno.serve(withSupabase({ auth: "user" }, async (request, ctx) => {
     const requestId = body.request_id;
 
     if (
-      !["create_mission", "append_lessons", "other"].includes(String(operation)) ||
+      !["create_mission", "append_lessons", "generate_hard_quiz", "other"].includes(String(operation)) ||
       !isUuid(requestId)
     ) {
       return jsonError(400, "INVALID_QUOTA_REQUEST", "Permintaan reservasi kuota tidak valid.");
