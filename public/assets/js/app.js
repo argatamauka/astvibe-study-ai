@@ -78,6 +78,46 @@
 async function loadDashboardSummary() {
     const summary = await window.AST_AUTH.request('/api/dashboard', { method: 'GET' });
     state.dashboard = summary;
+    updateSidebarProfile();
+  }
+
+  function updateSidebarProfile() {
+    const profile = state.dashboard?.profile || {};
+    const xpTotal = Number(state.dashboard?.xp_total || 0);
+    let level = 1, remaining = xpTotal, required = 100;
+    while (remaining >= required) {
+      remaining -= required;
+      level += 1;
+      required = 100 + (level - 1) * 50;
+    }
+    const ranks = [[1,'Pemula Curi Start'],[3,'Pembelajar Aktif'],[5,'Penakluk Silabus'],[8,'Strategis Kuliah'],[12,'Master Curi Start'],[18,'Grandmaster Akademik']];
+    let rank = ranks[0][1];
+    for (const [min,label] of ranks) if (level >= min) rank = label;
+    const name = String(profile.full_name || profile.email || 'Mahasiswa');
+    const email = String(profile.email || '');
+    const avatarUrl = String(profile.avatar_url || '');
+    ['sidebar-profile-name','mobile-profile-name'].forEach((id) => {
+      const el = document.getElementById(id); if (el) el.textContent = name;
+    });
+    ['sidebar-profile-email','mobile-profile-email'].forEach((id) => {
+      const el = document.getElementById(id); if (el) el.textContent = email;
+    });
+    ['sidebar-profile-avatar','mobile-profile-avatar'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.innerHTML = avatarUrl
+        ? '<img src="' + window.AST_UTILS.escapeHtml(avatarUrl) + '" alt="" class="w-full h-full rounded-full object-cover">'
+        : window.AST_UTILS.escapeHtml((name[0] || 'A').toUpperCase());
+    });
+    const levelEl = document.getElementById('sidebar-profile-level');
+    if (levelEl) levelEl.textContent = 'Lv.' + level + ' · ' + rank;
+    const expEl = document.getElementById('sidebar-profile-exp');
+    if (expEl) expEl.style.width = Math.round(remaining / required * 100) + '%';
+    const remainingQuota = state.aiQuota?.total_remaining;
+    ['sidebar-ai-quota','mobile-ai-quota'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el && Number.isFinite(Number(remainingQuota))) el.textContent = remainingQuota + '/20';
+    });
   }
 
   // ---------- Tema ----------
@@ -456,12 +496,10 @@ async function loadDashboardSummary() {
     document.getElementById('theme-toggle-mobile')?.addEventListener('click', toggleTheme);
 
     // Sidebar controls
-    document.getElementById('sidebar-collapse-btn')?.addEventListener('click', toggleDesktopSidebar);
+    document.getElementById('desktop-logo-toggle')?.addEventListener('click', toggleDesktopSidebar);
     document.getElementById('mobile-sidebar-open')?.addEventListener('click', openMobileSidebar);
     document.getElementById('mobile-sidebar-close')?.addEventListener('click', () => closeMobileSidebar(true));
     document.getElementById('mobile-sidebar-backdrop')?.addEventListener('click', () => closeMobileSidebar(true));
-    document.getElementById('sidebar-quick-generate')?.addEventListener('click', openGenerateMissionModal);
-    document.getElementById('mobile-quick-generate')?.addEventListener('click', openGenerateMissionModal);
 
     // Modal controls
     document.getElementById('close-mission-modal')?.addEventListener('click', closeGenerateMissionModal);
@@ -513,7 +551,9 @@ async function loadDashboardSummary() {
       if (!actionBtn) return;
       const action = actionBtn.getAttribute('data-action');
 
-      if (action === 'open-generate-modal') {
+      if (action === 'sign-out') {
+        void window.AST_AUTH.signOut();
+      } else if (action === 'open-generate-modal') {
         openGenerateMissionModal();
 
       } else if (action === 'scroll-to-anatomy') {
