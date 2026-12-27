@@ -155,10 +155,8 @@ window.AST_AUTH_READY = (async function () {
         window.location.replace(LOGIN_PATH);
         return;
       }
-      showAccountPill();
     });
 
-    showAccountPill();
     window.AST_AUTH = {
       request,
       signOut,
