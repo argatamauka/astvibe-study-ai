@@ -24,6 +24,8 @@
     dashboard: null,
     aiQuota: null,
     quizArena: { selectedMissionId: null, sessionId: null, batches: [], batchesGenerated: 0, generating: false },
+    missionSearch: '',
+    editingMissionId: null,
     notesByLesson: {},
     flashcardProgress: [],
     flashcards: { missionId: null, cards: [], index: 0, flipped: false, filterUnmastered: false },
@@ -709,8 +711,9 @@ async function generateHardQuizBatch() {
     renderFlashcardModal();
   }
 
-  function openCheatSheetModal() {
-    const mission = state.missions.find((item) => item.id === state.activeMissionId);
+  function openCheatSheetModal(missionIdOverride) {
+    const targetMissionId = missionIdOverride || state.activeMissionId;
+    const mission = state.missions.find((item) => item.id === targetMissionId);
     if (!mission) return;
     const lessons = (mission.lessons || []).filter((lesson, index) => isLessonUnlocked(mission, index));
     const content = lessons.map((lesson, index) => {
@@ -854,7 +857,12 @@ function updateQuotaCountdown() {
           }).catch((error) => showToast(error.message || 'Progres flashcard gagal disimpan.', 'error'));
         }
       } else if (action === 'open-cheat-sheet') {
-        openCheatSheetModal();
+        openCheatSheetModal(actionBtn.getAttribute('data-mission-id'));
+      } else if (action === 'edit-mission') {
+        openEditMissionModal(actionBtn.getAttribute('data-mission-id'));
+      } else if (action === 'close-edit-mission') {
+        document.getElementById('modal-edit-mission')?.classList.add('hidden');
+        state.editingMissionId = null;
       } else if (action === 'close-cheat-sheet') {
         document.getElementById('modal-cheat-sheet')?.classList.add('hidden');
       } else if (action === 'copy-cheat-sheet') {
@@ -992,6 +1000,16 @@ function updateQuotaCountdown() {
 
     document.addEventListener('input', (e) => {
       if (e.target?.id === 'lesson-quick-note-input') scheduleLessonNoteSave(e.target);
+      if (e.target?.id === 'mission-search') {
+        const cursor = e.target.selectionStart;
+        state.missionSearch = e.target.value;
+        renderApp(false);
+        const nextInput = document.getElementById('mission-search');
+        if (nextInput) { nextInput.focus(); nextInput.setSelectionRange(cursor, cursor); }
+      }
+    });
+    document.addEventListener('submit', (e) => {
+      if (e.target?.id === 'edit-mission-form') void handleEditMissionSubmit(e);
     });
     document.addEventListener('focusout', (e) => {
       if (e.target?.id === 'lesson-quick-note-input' && noteSaveTimer) {
