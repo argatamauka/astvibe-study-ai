@@ -1,7 +1,7 @@
 import { HttpError, jsonError, readJson } from "@/lib/api/http";
 import { generateInitialMission } from "@/lib/gemini/client";
 import { validateInitialMission } from "@/lib/gemini/schema";
-import { reserveAiQuota, markAiProviderDispatched, finalizeAiUsage } from "@/lib/ai/quota";
+import { reserveAiQuota, markAiProviderDispatched, finalizeAiUsage, setAiUsageDetail } from "@/lib/ai/quota";
 import { mapMissionBundle } from "@/lib/mission/mapper";
 import { requireUserContext } from "@/lib/supabase/server";
 
@@ -45,6 +45,7 @@ export async function POST(request: Request) {
     }
 
     reservation = await reserveAiQuota(quota, "create_mission");
+    await setAiUsageDetail(quota, reservation.usageId, ("Generate Mission: " + title).slice(0, 180));
     await markAiProviderDispatched(quota, reservation.usageId, userId);
 
     const generated = await generateInitialMission({ title, description, goals });
