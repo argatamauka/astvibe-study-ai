@@ -1,7 +1,7 @@
 import { HttpError, jsonError, readJson } from "@/lib/api/http";
 import { generateHardQuizBatch } from "@/lib/gemini/client";
 import { validateHardQuizBatch } from "@/lib/gemini/schema";
-import { reserveAiQuota, markAiProviderDispatched, finalizeAiUsage } from "@/lib/ai/quota";
+import { reserveAiQuota, markAiProviderDispatched, finalizeAiUsage, setAiUsageDetail } from "@/lib/ai/quota";
 import { requireUserContext } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -71,6 +71,7 @@ export async function POST(request: Request) {
     }
 
     reservation = await reserveAiQuota(quota, "generate_hard_quiz");
+    await setAiUsageDetail(quota, reservation.usageId, ("Quiz Sulit (+3): " + title).slice(0, 180));
     await markAiProviderDispatched(quota, reservation.usageId, userId);
 
     const generated = await generateHardQuizBatch({ title, description, outlineTitles, lessons });
