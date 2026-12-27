@@ -1214,30 +1214,56 @@ window.AST_VIEWS = (function () {
 
   function renderQuizArena(state) {
     const missions = Array.isArray(state.missions) ? state.missions : [];
-    const quiz = state.quizArena || { selectedMissionId: null, questions: [], answers: {}, batchesGenerated: 0 };
+    const quiz = state.quizArena || { selectedMissionId: null, batches: [], batchesGenerated: 0 };
+    const batches = Array.isArray(quiz.batches) ? quiz.batches : [];
     const selectedId = quiz.selectedMissionId || missions[0]?.id || "";
     const selectedMission = missions.find((mission) => mission.id === selectedId) || null;
+    const lastBatch = batches[batches.length - 1] || null;
+    const canGenerate = batches.length === 0 || Boolean(lastBatch?.submitted);
     const options = missions.map((mission) => '<option value="' + escapeHtml(mission.id) + '"' + (mission.id === selectedId ? ' selected' : '') + '>' + escapeHtml(mission.title) + '</option>').join("");
-    const questions = Array.isArray(quiz.questions) ? quiz.questions : [];
-    const questionHtml = questions.map((question, index) => {
-      const selected = quiz.answers?.[index];
-      const feedbackClass = quiz.submitted
-        ? (question.is_correct ? 'border-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/20' : 'border-red-300 bg-red-50/70 dark:bg-red-950/20')
-        : 'border-hairline dark:border-darkborder';
-      const answerButtons = (question.options || []).map((option, optionIndex) => {
-        const chosen = Number(selected) === optionIndex;
-        return '<button type="button" data-action="hard-quiz-answer" data-question-index="' + index + '" data-option-index="' + optionIndex + '" ' + (quiz.submitted ? 'disabled' : '') + ' class="w-full text-left p-3 rounded-xl border ' + (chosen ? 'border-brand bg-brand-wash dark:bg-darkraised' : 'border-hairline dark:border-darkborder') + ' disabled:cursor-default">' + String.fromCharCode(65 + optionIndex) + '. ' + escapeHtml(option) + '</button>';
+
+    const batchHtml = batches.map((batch, batchIndex) => {
+      const questions = Array.isArray(batch.questions) ? batch.questions : [];
+      const questionHtml = questions.map((question, index) => {
+        const selected = batch.answers?.[index];
+        const chosen = Number(selected);
+        const feedbackClass = batch.submitted
+          ? (question.is_correct ? 'border-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/20' : 'border-red-300 bg-red-50/70 dark:bg-red-950/20')
+          : 'border-hairline dark:border-darkborder';
+        const answerButtons = (question.options || []).map((option, optionIndex) => {
+          const isChosen = Number.isInteger(chosen) && chosen === optionIndex;
+          const isCorrectOption = batch.submitted && Number(question.correct_index) === optionIndex;
+          const isWrongChosen = batch.submitted && isChosen && !question.is_correct;
+          const optionClass = isCorrectOption
+            ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-200'
+            : isWrongChosen
+              ? 'border-rose-400 bg-rose-50 dark:bg-rose-950/30 text-rose-800 dark:text-rose-200'
+              : isChosen ? 'border-brand bg-brand-wash dark:bg-darkraised' : 'border-hairline dark:border-darkborder';
+          return '<button type="button" data-action="hard-quiz-answer" data-batch-index="' + batchIndex + '" data-question-index="' + index + '" data-option-index="' + optionIndex + '" ' + (batch.submitted ? 'disabled' : '') + ' class="w-full text-left p-3 rounded-xl border ' + optionClass + ' disabled:cursor-default"><span class="inline-flex w-6 h-6 mr-2 rounded-full border border-current items-center justify-center text-[11px] font-bold">' + String.fromCharCode(65 + optionIndex) + '</span>' + escapeHtml(option) + '</button>';
+        }).join("");
+        const feedback = batch.submitted
+          ? '<div class="rounded-xl bg-light-surface dark:bg-darkraised p-4 text-sm"><p class="font-semibold ' + (question.is_correct ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300') + '">' + (question.is_correct ? '✓ Jawaban benar (+25 EXP)' : '✕ Kurang tepat · Kunci: ' + String.fromCharCode(65 + Number(question.correct_index || 0)) + '. ' + escapeHtml(question.correct_answer || '')) + '</p><p class="mt-2 leading-relaxed text-ink-body dark:text-darkmuted">' + escapeHtml(question.explanation || '') + '</p></div>'
+          : '';
+        return '<article class="ast-card p-5 sm:p-6 space-y-3 ' + feedbackClass + '"><div class="flex items-center justify-between gap-3"><span class="text-xs font-bold text-brand">SOAL ' + (index + 1) + '</span><span class="text-[11px] text-ink-muted dark:text-darkmuted">HOTS · Analisis</span></div><h3 class="font-semibold text-ink dark:text-darktext leading-relaxed">' + escapeHtml(question.question) + '</h3><div class="grid gap-2">' + answerButtons + '</div>' + feedback + '</article>';
       }).join("");
-      return '<article class="ast-card p-5 space-y-3 ' + (quiz.submitted ? feedbackClass : '') + '"><div class="flex items-center justify-between gap-3"><span class="text-xs font-bold text-brand">SOAL ' + (index + 1) + '</span><span class="text-[11px] text-ink-muted dark:text-darkmuted">HOTS · Analisis</span></div><h3 class="font-semibold text-ink dark:text-darktext leading-relaxed">' + escapeHtml(question.question) + '</h3><div class="grid gap-2">' + answerButtons + '</div>' + (quiz.submitted ? '<p class="text-sm font-semibold ' + (question.is_correct ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-700 dark:text-red-300') + '">' + (question.is_correct ? 'Jawaban benar' : 'Jawaban belum tepat · Kunci: ' + String.fromCharCode(65 + Number(question.correct_index || 0)) + '. ' + escapeHtml(question.correct_answer || '')) + '</p><p class="text-sm leading-relaxed text-ink-body dark:text-darkmuted">' + escapeHtml(question.explanation || '') + '</p>' : '') + '</article>';
+      const result = batch.result || null;
+      const resultHtml = result
+        ? '<div class="rounded-2xl p-4 bg-brand-wash dark:bg-darkraised border border-brand/20"><p class="text-xs font-bold uppercase tracking-wide text-brand-dark dark:text-brand">Hasil Batch ' + batch.batchNumber + '</p><p class="mt-1 font-display-tight text-2xl text-ink dark:text-darktext">' + Number(result.correct_answers || 0) + '/3 benar</p><p class="text-sm text-ink-body dark:text-darkmuted">+' + Number(result.xp_awarded || 0) + ' EXP diperoleh' + (Number(result.correct_answers || 0) === 3 ? ' · termasuk bonus sempurna +20 EXP' : '') + '</p></div>'
+        : '';
+      const submitHtml = !batch.submitted
+        ? '<div class="flex justify-end"><button type="button" data-action="submit-hard-quiz" data-batch-index="' + batchIndex + '" class="btn-primary-sm" ' + (batch.submitting ? 'disabled' : '') + '>' + (batch.submitting ? 'Memeriksa...' : 'Periksa Jawaban Batch Ini') + '</button></div>'
+        : '';
+      return '<section class="space-y-4"><div class="flex items-center justify-between gap-3"><h2 class="font-display-tight text-xl text-ink dark:text-darktext">Batch ' + batch.batchNumber + ' dari 4</h2><span class="text-xs text-ink-muted dark:text-darkmuted">' + (batch.submitted ? 'Selesai diperiksa' : 'Menunggu jawaban') + '</span></div>' + resultHtml + questionHtml + submitHtml + '</section>';
     }).join("");
-    const result = quiz.result || null;
-    const resultHtml = result ? '<section class="rounded-2xl p-5 bg-brand-wash dark:bg-darkraised border border-brand/20"><p class="text-xs font-bold uppercase tracking-wide text-brand-dark dark:text-brand">Hasil Batch</p><p class="mt-1 font-display-tight text-2xl text-ink dark:text-darktext">' + Number(result.correct_answers || 0) + '/3 benar</p><p class="text-sm text-ink-body dark:text-darkmuted">+' + Number(result.xp_awarded || 0) + ' EXP diperoleh' + (Number(result.correct_answers || 0) === 3 ? ' · termasuk bonus sempurna +20 EXP' : '') + '</p></section>' : '';
+
     return `
       <section class="max-w-[1100px] mx-auto w-full px-5 sm:px-8 lg:px-10 py-8 sm:py-10 space-y-6">
         <div><span class="font-accent text-2xl font-bold text-brand">Mode Latihan Mendalam</span><h1 class="font-display-tight text-3xl sm:text-4xl text-ink dark:text-darktext">Quiz Latihan Sulit</h1><p class="mt-2 text-sm text-ink-body dark:text-darkmuted">Latih kemampuan analisis melalui soal HOTS, studi kasus, edge case, dan evaluasi konsep.</p></div>
-        <div class="ast-card p-5 sm:p-6 space-y-4"><label for="hard-quiz-mission-select" class="block text-sm font-semibold text-ink dark:text-darktext">Pilih Mission</label><select id="hard-quiz-mission-select" class="ast-input w-full" ${missions.length ? "" : "disabled"}>${options}</select><div class="flex flex-wrap items-center justify-between gap-3"><p class="text-xs text-ink-muted dark:text-darkmuted">3 soal per batch · Maksimal 4 batch (12 soal) per sesi.</p><button type="button" data-action="generate-hard-quiz" class="btn-primary-sm" ${!selectedMission || quiz.generating || quiz.batchesGenerated >= 4 ? "disabled" : ""}>${quiz.generating ? "Menyusun 3 Soal..." : (quiz.submitted ? "＋ Generate 3 Soal Sulit Lagi" : "＋ Generate 3 Soal Sulit")}</button></div></div>
+        <div class="ast-card p-5 sm:p-6 space-y-4"><label for="hard-quiz-mission-select" class="block text-sm font-semibold text-ink dark:text-darktext">Pilih Mission</label><select id="hard-quiz-mission-select" class="ast-input w-full" ${missions.length ? "" : "disabled"}>${options}</select><div class="flex flex-wrap items-center justify-between gap-3"><p class="text-xs text-ink-muted dark:text-darkmuted">3 soal per batch · Maksimal 4 batch (12 soal) per sesi.</p><button type="button" data-action="generate-hard-quiz" class="btn-primary-sm" ${!selectedMission || !canGenerate || quiz.generating || batches.length >= 4 ? "disabled" : ""}>${quiz.generating ? "Menyusun 3 Soal..." : (batches.length ? "＋ Tambah 3 Soal Sulit Lagi" : "＋ Generate 3 Soal Sulit")}</button></div></div>
         ${!selectedMission ? '<div class="ast-card p-8 text-center text-sm text-ink-muted dark:text-darkmuted">Buat Mission terlebih dahulu untuk memulai Quiz Sulit.</div>' : ''}
-        ${questions.length ? '<div class="flex items-center justify-between gap-3"><h2 class="font-display-tight text-xl text-ink dark:text-darktext">Batch ' + quiz.batchesGenerated + ' dari 4</h2><span class="text-xs text-ink-muted dark:text-darkmuted">' + questions.length + ' soal tersedia</span></div>' + resultHtml + questionHtml + (quiz.submitted ? '' : '<div class="flex justify-end"><button type="button" data-action="submit-hard-quiz" class="btn-primary-sm" ' + (quiz.submitting ? 'disabled' : '') + '>' + (quiz.submitting ? 'Memeriksa...' : 'Periksa Jawaban') + '</button></div>') : ''}
+        ${!batches.length && selectedMission ? '<div class="ast-card p-8 text-center"><p class="text-sm text-ink-muted dark:text-darkmuted">Pilih Mission lalu generate 3 soal analisis tingkat sulit untuk memulai sesi.</p></div>' : ''}
+        ${batchHtml}
+        ${batches.length === 4 && batches.every((batch) => batch.submitted) ? '<div class="rounded-2xl p-5 text-center bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-300/60 text-emerald-800 dark:text-emerald-200 font-semibold">✓ Semua 4 batch sesi ini selesai. Kamu sudah menyelesaikan 12 soal sulit!</div>' : ''}
       </section>
     `;
   }
