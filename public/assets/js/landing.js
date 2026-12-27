@@ -21,6 +21,20 @@
   });
   updateThemeIcon();
 
+  (async () => {
+    try {
+      if (window.supabase?.createClient) {
+        const response = await fetch('/api/client-config', { cache: 'no-store' });
+        const config = await response.json();
+        if (response.ok && config.url && config.publishableKey) {
+          const client = window.supabase.createClient(config.url, config.publishableKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+          const { data } = await client.auth.getSession();
+          if (data.session) { window.location.replace('/app.html'); return; }
+        }
+      }
+    } catch (_) {}
+  })();
+
   const main = document.getElementById('landing-main');
   if (main && window.AST_VIEWS?.renderBeranda) {
     main.innerHTML = window.AST_VIEWS.renderBeranda({ missions: [] });
