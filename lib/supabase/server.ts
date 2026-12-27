@@ -53,5 +53,6 @@ export async function requireUserContext(request: Request) {
     },
     userId: data.user.id,
     email: data.user.email || null,
+    user: data.user,
   };
 }
