@@ -23,7 +23,7 @@
     cachedCloudMissionIds: [],
     dashboard: null,
     aiQuota: null,
-    quizArena: { selectedMissionId: null, sessionId: null, batchId: null, batchesGenerated: 0, questions: [], answers: {}, submitted: false, result: null, generating: false, submitting: false },
+    quizArena: { selectedMissionId: null, sessionId: null, batches: [], batchesGenerated: 0, generating: false },
     notesByLesson: {},
     flashcardProgress: [],
     flashcards: { missionId: null, cards: [], index: 0, flipped: false, filterUnmastered: false },
@@ -509,79 +509,82 @@ async function loadDashboardSummary() {
   }
 
 async function generateHardQuizBatch() {
+    const quiz = state.quizArena;
     const missionId = document.getElementById('hard-quiz-mission-select')?.value
-      || state.quizArena.selectedMissionId
+      || quiz.selectedMissionId
       || state.missions[0]?.id;
     if (!missionId) {
       showToast('Pilih Mission terlebih dahulu.', 'error');
       return;
     }
-    const sessionId = state.quizArena.sessionId || crypto.randomUUID();
-    const batchNumber = Number(state.quizArena.batchesGenerated || 0) + 1;
+    const batches = Array.isArray(quiz.batches) ? quiz.batches : [];
+    const previousBatch = batches[batches.length - 1];
+    if (previousBatch && !previousBatch.submitted) {
+      showToast('Periksa jawaban batch sebelumnya sebelum menambah soal.', 'info');
+      return;
+    }
+    const sessionId = quiz.sessionId || crypto.randomUUID();
+    const batchNumber = batches.length + 1;
     if (batchNumber > 4) {
       showToast('Sesi ini sudah mencapai 4 batch Quiz Sulit.', 'info');
       return;
     }
-    state.quizArena.generating = true;
-    state.quizArena.selectedMissionId = missionId;
+    quiz.generating = true;
+    quiz.selectedMissionId = missionId;
     renderApp(false);
     try {
       const response = await window.AST_AUTH.request('/api/generate-quiz-batch', {
         method: 'POST',
-        body: JSON.stringify({
-          mission_id: missionId,
-          session_id: sessionId,
-          batch_number: batchNumber,
-        }),
+        body: JSON.stringify({ mission_id: missionId, session_id: sessionId, batch_number: batchNumber }),
       });
       const batch = response.batch || {};
-      state.quizArena = {
-        selectedMissionId: missionId,
-        sessionId,
+      quiz.sessionId = sessionId;
+      quiz.batches.push({
         batchId: batch.batch_id,
-        batchesGenerated: Number(batch.batch_number || batchNumber),
+        batchNumber: Number(batch.batch_number || batchNumber),
         questions: Array.isArray(batch.questions) ? batch.questions : [],
         answers: {},
         submitted: false,
-        result: null,
-        generating: false,
         submitting: false,
-      };
+        result: null,
+      });
+      quiz.batchesGenerated = quiz.batches.length;
       await loadAiQuotaSummary();
       showToast('3 soal Quiz Sulit berhasil dibuat.', 'success');
     } catch (error) {
       showToast(error.message || 'Gagal membuat Quiz Sulit.', 'error');
     } finally {
-      state.quizArena.generating = false;
+      quiz.generating = false;
       renderApp(false);
     }
   }
 
-  async function submitHardQuizBatch() {
+  async function submitHardQuizBatch(batchIndex) {
     const quiz = state.quizArena;
-    if (!quiz.batchId || quiz.submitted || quiz.submitting) return;
-    const questions = Array.isArray(quiz.questions) ? quiz.questions : [];
-    if (questions.length !== 3 || questions.some((_, index) => quiz.answers[index] === undefined)) {
+    const batch = quiz.batches?.[batchIndex];
+    if (!batch || !batch.batchId || batch.submitted || batch.submitting) return;
+    const questions = Array.isArray(batch.questions) ? batch.questions : [];
+    if (questions.length !== 3 || questions.some((_, index) => batch.answers[index] === undefined)) {
       showToast('Jawab semua 3 soal sebelum memeriksa hasil.', 'error');
       return;
     }
-    quiz.submitting = true;
+    batch.submitting = true;
     renderApp(false);
     try {
       const answers = questions.map((question, index) => ({
         question_id: question.id,
-        selected_index: Number(quiz.answers[index]),
+        selected_index: Number(batch.answers[index]),
       }));
       const response = await window.AST_AUTH.request('/api/submit-hard-quiz', {
         method: 'POST',
-        body: JSON.stringify({ batch_id: quiz.batchId, answers }),
+        body: JSON.stringify({ batch_id: batch.batchId, answers }),
       });
       const result = response.result || {};
       const feedback = Array.isArray(result.feedback) ? result.feedback : [];
       const feedbackById = new Map(feedback.map((item) => [item.question_id, item]));
-      quiz.questions = questions.map((question) => ({ ...question, ...(feedbackById.get(question.id) || {}) }));
-      quiz.result = result;
-      quiz.submitted = true;
+      batch.questions = questions.map((question) => ({ ...question, ...(feedbackById.get(question.id) || {}) }));
+      batch.result = result;
+      batch.submitted = true;
       await Promise.all([loadDashboardSummary(), loadAiQuotaSummary()]);
       showToast(
         'Skor ' + Number(result.correct_answers || 0) + '/3 · +' + Number(result.xp_awarded || 0) + ' EXP',
@@ -590,7 +593,7 @@ async function generateHardQuizBatch() {
     } catch (error) {
       showToast(error.message || 'Gagal memeriksa Quiz Sulit.', 'error');
     } finally {
-      quiz.submitting = false;
+      batch.submitting = false;
       renderApp(false);
     }
   }
@@ -809,14 +812,16 @@ function updateQuotaCountdown() {
       if (action === 'generate-hard-quiz') {
         void generateHardQuizBatch();
       } else if (action === 'hard-quiz-answer') {
+        const batchIndex = Number(actionBtn.getAttribute('data-batch-index'));
         const questionIndex = Number(actionBtn.getAttribute('data-question-index'));
         const optionIndex = Number(actionBtn.getAttribute('data-option-index'));
-        if (!state.quizArena.submitted && Number.isInteger(questionIndex) && Number.isInteger(optionIndex) && optionIndex >= 0 && optionIndex <= 3) {
-          state.quizArena.answers[questionIndex] = optionIndex;
+        const batch = state.quizArena.batches?.[batchIndex];
+        if (batch && !batch.submitted && Number.isInteger(questionIndex) && Number.isInteger(optionIndex) && optionIndex >= 0 && optionIndex <= 3) {
+          batch.answers[questionIndex] = optionIndex;
           renderApp(false);
         }
       } else if (action === 'submit-hard-quiz') {
-        void submitHardQuizBatch();
+        void submitHardQuizBatch(Number(actionBtn.getAttribute('data-batch-index')));
       } else if (action === 'open-flashcards') {
         openFlashcardsModal();
       } else if (action === 'close-flashcards') {
@@ -999,7 +1004,7 @@ function updateQuotaCountdown() {
     // Reassign grup dari dalam workspace
     document.addEventListener('change', (e) => {
       if (e.target.id === 'hard-quiz-mission-select') {
-        state.quizArena = { selectedMissionId: e.target.value || null, sessionId: null, batchId: null, batchesGenerated: 0, questions: [], answers: {}, submitted: false, result: null, generating: false, submitting: false };
+        state.quizArena = { selectedMissionId: e.target.value || null, sessionId: null, batches: [], batchesGenerated: 0, generating: false };
         renderApp(false);
         return;
       }
