@@ -890,6 +890,19 @@ function updateQuotaCountdown() {
         navigator.clipboard?.writeText(code).then(() => showToast('Contoh berhasil disalin.', 'success')).catch(() => showToast('Clipboard tidak tersedia di browser ini.', 'error'));
       } else if (action === 'sign-out') {
         void window.AST_AUTH.signOut();
+      } else if (action === 'apply-mission-preset') {
+        const preset = actionBtn.getAttribute('data-preset');
+        const presets = {
+          database: { title: 'Basis Data Relasional', description: 'Pelajari konsep basis data relasional, pemodelan data, ERD, normalisasi, SQL, relasi tabel, dan integritas data.', goals: 'Mampu merancang skema relasional dan menulis query SQL dasar dengan benar.' },
+          accounting: { title: 'Pengantar Akuntansi', description: 'Pelajari prinsip dasar akuntansi, persamaan akuntansi, jurnal umum, buku besar, neraca saldo, dan laporan keuangan.', goals: 'Mampu memahami siklus akuntansi dan membaca laporan keuangan dasar.' },
+          calculus: { title: 'Kalkulus Diferensial', description: 'Pelajari fungsi, limit, kontinuitas, turunan, aturan diferensiasi, aplikasi turunan, dan optimasi.', goals: 'Mampu menyelesaikan turunan dan menerapkannya pada masalah nyata.' },
+        };
+        const value = presets[preset];
+        if (value) {
+          document.getElementById('input-mission-title').value = value.title;
+          document.getElementById('input-mission-desc').value = value.description;
+          document.getElementById('input-mission-goals').value = value.goals;
+        }
       } else if (action === 'open-generate-modal') {
         openGenerateMissionModal();
 
