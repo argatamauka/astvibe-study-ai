@@ -87,7 +87,7 @@ export async function POST(request: Request) {
 
     const { data: xpAwarded, error: xpError } = await context.supabase.rpc('award_astvibe_xp', {
       p_event_type: 'mission_generated',
-      p_source_id: missionId,
+      p_source_id: reservation.usageId,
     });
     if (xpError) console.error('Mission EXP award failed:', xpError.code, xpError.message);
 
