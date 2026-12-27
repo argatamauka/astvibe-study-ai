@@ -14,7 +14,7 @@
     selectedGroupId: 'all',
     activeMissionId: null,
     activeLessonIndex: 0,
-    sidebarCollapsed: false,
+    sidebarCollapsed: true,
     mobileLessonListOpen: false,
     isGeneratingMission: false,
     isGeneratingMoreLessons: false,
@@ -24,10 +24,15 @@
     dashboard: null,
     aiQuota: null,
     quizArena: { selectedMissionId: null, sessionId: null, batchId: null, batchesGenerated: 0, questions: [], answers: {}, submitted: false, result: null, generating: false, submitting: false },
+    notesByLesson: {},
+    flashcardProgress: [],
+    flashcards: { missionId: null, cards: [], index: 0, flipped: false, filterUnmastered: false },
+    readingFontSize: localStorage.getItem('astvibe-reading-size') || 'md',
   };
 
   const pendingQuizSelections = {};
   let confirmCallback = null;
+  let noteSaveTimer = null;
 
   window.AST_APP_REF = {
     isGeneratingMore: () => state.isGeneratingMoreLessons,
@@ -581,6 +586,140 @@ async function generateHardQuizBatch() {
       quiz.submitting = false;
       renderApp(false);
     }
+  }
+
+  
+  async function loadWorkspaceSupport(missionId) {
+    if (!missionId) return;
+    try {
+      const [notesResponse, progressResponse] = await Promise.all([
+        window.AST_AUTH.request('/api/notes?mission_id=' + encodeURIComponent(missionId), { method: 'GET' }),
+        window.AST_AUTH.request('/api/flashcards/progress?mission_id=' + encodeURIComponent(missionId), { method: 'GET' }),
+      ]);
+      state.notesByLesson = {};
+      (notesResponse.notes || []).forEach((note) => { state.notesByLesson[note.lesson_id] = note.content || ''; });
+      state.flashcardProgress = Array.isArray(progressResponse.progress) ? progressResponse.progress : [];
+      renderApp(false);
+    } catch (error) {
+      showToast(error.message || 'Catatan dan progres flashcard gagal dimuat.', 'error');
+    }
+  }
+
+  async function saveLessonNote(input) {
+    const missionId = state.activeMissionId;
+    const lessonId = input?.dataset?.lessonId;
+    if (!missionId || !lessonId) return;
+    const status = document.getElementById('lesson-note-status');
+    if (status) status.textContent = 'Menyimpan...';
+    try {
+      const response = await window.AST_AUTH.request('/api/notes', {
+        method: 'POST',
+        body: JSON.stringify({ mission_id: missionId, lesson_id: lessonId, content: input.value }),
+      });
+      state.notesByLesson[lessonId] = input.value;
+      if (status) status.textContent = 'Tersimpan';
+      if (response.note?.xp_awarded) {
+        await loadDashboardSummary();
+        showToast('+10 EXP · Catatan pertama untuk lesson ini!', 'success');
+      }
+    } catch (error) {
+      if (status) status.textContent = 'Belum tersimpan';
+      showToast(error.message || 'Catatan gagal disimpan.', 'error');
+    }
+  }
+
+  function scheduleLessonNoteSave(input, immediate = false) {
+    const lessonId = input?.dataset?.lessonId;
+    if (!lessonId) return;
+    state.notesByLesson[lessonId] = input.value;
+    if (noteSaveTimer) clearTimeout(noteSaveTimer);
+    if (immediate) {
+      void saveLessonNote(input);
+      return;
+    }
+    const status = document.getElementById('lesson-note-status');
+    if (status) status.textContent = 'Perubahan belum disimpan';
+    noteSaveTimer = setTimeout(() => void saveLessonNote(input), 700);
+  }
+
+  function getVisibleFlashcards() {
+    const cards = state.flashcards.cards || [];
+    return state.flashcards.filterUnmastered ? cards.filter((card) => !card.is_mastered) : cards;
+  }
+
+  function renderFlashcardModal() {
+    const cards = getVisibleFlashcards();
+    const card = cards[state.flashcards.index] || null;
+    const stage = document.getElementById('flashcard-stage');
+    const inner = document.getElementById('flashcard-inner');
+    const front = document.getElementById('flashcard-front-text');
+    const back = document.getElementById('flashcard-back-text');
+    const counter = document.getElementById('flashcard-counter');
+    const masterButton = document.querySelector('[data-action="master-flashcard"]');
+    if (!card) {
+      if (front) front.textContent = 'Belum ada kartu untuk ditampilkan';
+      if (back) back.textContent = 'Buka lesson dan pastikan istilah kunci tersedia.';
+      if (counter) counter.textContent = '0 kartu';
+      if (inner) inner.classList.remove('is-flipped');
+      if (masterButton) masterButton.disabled = true;
+      return;
+    }
+    if (front) front.textContent = card.term;
+    if (back) back.textContent = card.definition;
+    if (counter) counter.textContent = 'Kartu ' + (state.flashcards.index + 1) + ' dari ' + cards.length + (card.is_mastered ? ' · Paham ✓' : '');
+    if (inner) inner.classList.toggle('is-flipped', Boolean(state.flashcards.flipped));
+    if (stage) stage.setAttribute('aria-label', 'Flashcard ' + card.term);
+    if (masterButton) {
+      masterButton.disabled = Boolean(card.is_mastered);
+      masterButton.textContent = card.is_mastered ? '✓ Sudah Paham' : '✓ Tandai Paham';
+    }
+  }
+
+  function openFlashcardsModal() {
+    const mission = state.missions.find((item) => item.id === state.activeMissionId);
+    if (!mission) return;
+    const progressMap = new Map((state.flashcardProgress || []).map((item) => [item.lesson_id + ':' + item.term_index, Boolean(item.is_mastered)]));
+    const cards = [];
+    (mission.lessons || []).forEach((lesson, lessonIndex) => {
+      if (!isLessonUnlocked(mission, lessonIndex)) return;
+      (lesson.key_terms || []).forEach((term, termIndex) => {
+        cards.push({
+          lesson_id: lesson.id,
+          term_index: termIndex,
+          lesson_title: lesson.title,
+          term: term.term,
+          definition: term.definition,
+          is_mastered: progressMap.get(lesson.id + ':' + termIndex) || false,
+        });
+      });
+    });
+    state.flashcards = { missionId: mission.id, cards, index: 0, flipped: false, filterUnmastered: false };
+    document.getElementById('modal-flashcards')?.classList.remove('hidden');
+    renderFlashcardModal();
+  }
+
+  function openCheatSheetModal() {
+    const mission = state.missions.find((item) => item.id === state.activeMissionId);
+    if (!mission) return;
+    const lessons = (mission.lessons || []).filter((lesson, index) => isLessonUnlocked(mission, index));
+    const content = lessons.map((lesson, index) => {
+      const terms = (lesson.key_terms || []).map((term) => '<li class="mb-2"><strong>' + window.AST_UTILS.escapeHtml(term.term) + ':</strong> ' + window.AST_UTILS.escapeHtml(term.definition) + '</li>').join('');
+      const note = state.notesByLesson?.[lesson.id] || '';
+      return '<section class="border-b border-hairline dark:border-darkborder pb-4"><h3 class="font-display-tight text-lg text-ink dark:text-darktext">Lesson ' + (index + 1) + ' · ' + window.AST_UTILS.escapeHtml(lesson.title) + '</h3><ul class="mt-3 list-disc pl-5 text-sm text-ink-body dark:text-darkmuted">' + terms + '</ul>' + (note.trim() ? '<div class="mt-3 rounded-xl bg-brand-wash/60 dark:bg-darkraised p-3"><p class="text-xs font-bold text-brand mb-1">Catatan Pribadi</p><p class="text-sm whitespace-pre-wrap">' + window.AST_UTILS.escapeHtml(note) + '</p></div>' : '') + '</section>';
+    }).join('');
+    const container = document.getElementById('cheat-sheet-content');
+    if (container) container.innerHTML = '<h2 class="font-display-tight text-2xl text-ink dark:text-darktext">' + window.AST_UTILS.escapeHtml(mission.title) + '</h2><p class="text-xs text-ink-muted dark:text-darkmuted">Ringkasan istilah kunci dan catatan pribadi dari lesson yang sudah terbuka.</p>' + (content || '<p>Belum ada lesson yang terbuka.</p>');
+    document.getElementById('modal-cheat-sheet')?.classList.remove('hidden');
+  }
+
+  function updateReadingProgress() {
+    const fill = document.getElementById('reading-progress-fill');
+    const prose = document.querySelector('.lesson-prose');
+    if (!fill || !prose) return;
+    const rect = prose.getBoundingClientRect();
+    const total = Math.max(1, prose.scrollHeight - window.innerHeight);
+    const scrolled = Math.max(0, Math.min(total, -rect.top));
+    fill.style.width = Math.round(scrolled / total * 100) + '%';
   }
 
     function bindEvents() {
