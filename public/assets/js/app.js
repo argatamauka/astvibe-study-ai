@@ -329,7 +329,7 @@ async function loadDashboardSummary() {
     }
   }
 
-  async async function handleGenerateMoreLessons() {
+  async function handleGenerateMoreLessons() {
     if (state.isGeneratingMoreLessons) return;
     const mission = state.missions.find((item) => item.id === state.activeMissionId);
     if (!mission?.id || !Array.isArray(mission.outline_titles)) return;
@@ -404,7 +404,7 @@ async function loadDashboardSummary() {
   }
 
   // ---------- Event Delegation ----------
-  async async function submitActiveQuiz() {
+  async function submitActiveQuiz() {
     if (state.isSubmittingQuiz) return;
     const mission = state.missions.find((item) => item.id === state.activeMissionId);
     const lesson = mission && mission.lessons[state.activeLessonIndex];
