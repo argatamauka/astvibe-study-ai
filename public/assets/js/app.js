@@ -102,7 +102,7 @@ async function loadDashboardSummary() {
       level += 1;
       required = 100 + (level - 1) * 50;
     }
-    const ranks = [[1,'Pemula Curi Start'],[3,'Pembelajar Aktif'],[5,'Penakluk Silabus'],[8,'Strategis Kuliah'],[12,'Master Curi Start'],[18,'Grandmaster Akademik']];
+    const ranks = [[1,'Pemula Curi Start'],[2,'Pembelajar Aktif'],[3,'Penakluk Silabus'],[5,'Strategis Kuliah'],[7,'Master Curi Start'],[10,'Grandmaster Akademik']];
     let rank = ranks[0][1];
     for (const [min,label] of ranks) if (level >= min) rank = label;
     const name = String(profile.full_name || profile.email || 'Mahasiswa');
