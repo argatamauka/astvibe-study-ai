@@ -1174,7 +1174,7 @@ window.AST_VIEWS = (function () {
         ${!selectedMission ? '<div class="ast-card p-8 text-center text-sm text-ink-muted dark:text-darkmuted">Buat Mission terlebih dahulu untuk memulai Quiz Sulit.</div>' : ''}
         ${!batches.length && selectedMission ? '<div class="ast-card p-8 text-center"><p class="text-sm text-ink-muted dark:text-darkmuted">Pilih Mission lalu generate 3 soal analisis tingkat sulit untuk memulai sesi.</p></div>' : ''}
         ${batchHtml}
-        ${batches.length === 4 && batches.every((batch) => batch.submitted) ? '<div class="rounded-2xl p-5 text-center bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-300/60 text-emerald-800 dark:text-emerald-200 font-semibold">✓ Semua 4 batch sesi ini selesai. Kamu sudah menyelesaikan 12 soal sulit!</div>' : ''}
+        ${batches.length === 4 && batches.every((batch) => batch.submitted) ? '<div class="rounded-2xl p-5 text-center bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-300/60 text-emerald-800 dark:text-emerald-200 font-semibold">✓ Semua 4 batch sesi ini selesai. Kamu sudah menyelesaikan 12 soal sulit!<div class="mt-3"><button type="button" data-action="start-new-hard-quiz-session" class="btn-primary-sm">Mulai Sesi Baru</button></div></div>' : ''}
       </section>
     `;
   }
