@@ -685,8 +685,9 @@ async function generateHardQuizBatch() {
     }
   }
 
-  function openFlashcardsModal() {
-    const mission = state.missions.find((item) => item.id === state.activeMissionId);
+  function openFlashcardsModal(missionIdOverride) {
+    const targetMissionId = missionIdOverride || state.activeMissionId;
+    const mission = state.missions.find((item) => item.id === targetMissionId);
     if (!mission) return;
     const progressMap = new Map((state.flashcardProgress || []).map((item) => [item.lesson_id + ':' + item.term_index, Boolean(item.is_mastered)]));
     const cards = [];
@@ -823,7 +824,7 @@ function updateQuotaCountdown() {
       } else if (action === 'submit-hard-quiz') {
         void submitHardQuizBatch(Number(actionBtn.getAttribute('data-batch-index')));
       } else if (action === 'open-flashcards') {
-        openFlashcardsModal();
+        openFlashcardsModal(actionBtn.getAttribute('data-mission-id'));
       } else if (action === 'close-flashcards') {
         document.getElementById('modal-flashcards')?.classList.add('hidden');
       } else if (action === 'flip-flashcard') {
