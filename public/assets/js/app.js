@@ -70,7 +70,7 @@
     if (state.activeMissionId && !state.missions.some((mission) => mission.id === state.activeMissionId)) {
       state.activeMissionId = null;
       state.activeLessonIndex = 0;
-      state.view = 'mission';
+      state.view = 'dashboard';
     }
     saveState();
   }
@@ -192,10 +192,10 @@ async function loadDashboardSummary() {
     closeMobileSidebar(false);
     state.view = view;
     state.mobileLessonListOpen = false;
-    if (view !== 'workspace') {
-      state.activeMissionId = null;
-    }
-    state.view = 'dashboard';
+    if (view !== 'workspace') state.activeMissionId = null;
+    if (view === 'dashboard') void loadDashboardSummary().catch((error) => {
+      showToast(error.message || 'Gagal memuat ringkasan dashboard.', 'error');
+    });
     renderApp(true);
   }
 
@@ -678,7 +678,7 @@ async function loadDashboardSummary() {
   async function bootstrap() {
     loadState();
     initTheme();
-    state.sidebarCollapsed = localStorage.getItem(SIDEBAR_KEY) === 'true';
+    state.sidebarCollapsed = localStorage.getItem(SIDEBAR_KEY) !== 'false';
     applyDesktopSidebarState();
     bindEvents();
 
@@ -691,10 +691,12 @@ async function loadDashboardSummary() {
 
     try {
       await syncCloudState();
+      await loadDashboardSummary();
     } catch (error) {
       showToast(error.message || 'Gagal memuat data cloud. Periksa koneksi lalu muat ulang.', 'error');
     }
 
+    state.view = 'dashboard';
     renderApp(true);
 
     // Preloader 4 detik, lalu segarkan animasi ScrollTrigger + Motion
