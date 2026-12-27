@@ -1,7 +1,7 @@
 import { HttpError, jsonError, readJson } from "@/lib/api/http";
 import { generateNextLessons } from "@/lib/gemini/client";
 import { validateNextLessons } from "@/lib/gemini/schema";
-import { reserveAiQuota, markAiProviderDispatched, finalizeAiUsage } from "@/lib/ai/quota";
+import { reserveAiQuota, markAiProviderDispatched, finalizeAiUsage, setAiUsageDetail } from "@/lib/ai/quota";
 import { mapMissionBundle } from "@/lib/mission/mapper";
 import { requireUserContext } from "@/lib/supabase/server";
 
@@ -66,6 +66,7 @@ export async function POST(request: Request) {
     }
 
     reservation = await reserveAiQuota(quota, "append_lessons");
+    await setAiUsageDetail(quota, reservation.usageId, ("Generate +2 Lesson: " + String(mission.title || "Mission")).slice(0, 180));
     await markAiProviderDispatched(quota, reservation.usageId, userId);
 
     const generated = await generateNextLessons({
