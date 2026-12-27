@@ -1197,10 +1197,64 @@ window.AST_VIEWS = (function () {
     `;
   }
 
+
+  function renderQuizArena(state) {
+    const missions = Array.isArray(state.missions) ? state.missions : [];
+    const quiz = state.quizArena || { selectedMissionId: null, questions: [], answers: {}, batchesGenerated: 0, maxBatches: 4 };
+    const selectedId = quiz.selectedMissionId || missions[0]?.id || "";
+    const selectedMission = missions.find((mission) => mission.id === selectedId) || null;
+    const options = missions.map((mission) => '<option value="' + escapeHtml(mission.id) + '"' + (mission.id === selectedId ? ' selected' : '') + '>' + escapeHtml(mission.title) + '</option>').join("");
+    const questions = Array.isArray(quiz.questions) ? quiz.questions : [];
+    const questionHtml = questions.map((question, index) => {
+      const selected = quiz.answers?.[index];
+      return '<article class="ast-card p-5 space-y-3"><div class="flex items-center justify-between gap-3"><span class="text-xs font-bold text-brand">SOAL ' + (index + 1) + '</span><span class="text-[11px] text-ink-muted dark:text-darkmuted">HOTS · Analisis</span></div><h3 class="font-semibold text-ink dark:text-darktext leading-relaxed">' + escapeHtml(question.question) + '</h3><div class="grid gap-2">' + (question.options || []).map((option, optionIndex) => '<button type="button" data-action="hard-quiz-answer" data-question-index="' + index + '" data-option-index="' + optionIndex + '" class="w-full text-left p-3 rounded-xl border ' + (Number(selected) === optionIndex ? 'border-brand bg-brand-wash dark:bg-darkraised' : 'border-hairline dark:border-darkborder') + '">' + String.fromCharCode(65 + optionIndex) + '. ' + escapeHtml(option) + '</button>').join("") + '</div>' + (question.explanation ? '<p class="text-sm text-ink-body dark:text-darkmuted">' + escapeHtml(question.explanation) + '</p>' : '') + '</article>';
+    }).join("");
+    return `
+      <section class="max-w-[1100px] mx-auto w-full px-5 sm:px-8 lg:px-10 py-8 sm:py-10 space-y-6">
+        <div><span class="font-accent text-2xl font-bold text-brand">Mode Latihan Mendalam</span><h1 class="font-display-tight text-3xl sm:text-4xl text-ink dark:text-darktext">Quiz Latihan Sulit</h1><p class="mt-2 text-sm text-ink-body dark:text-darkmuted">Latih kemampuan analisis melalui soal HOTS, studi kasus, edge case, dan evaluasi konsep.</p></div>
+        <div class="ast-card p-5 sm:p-6 space-y-4"><label for="hard-quiz-mission-select" class="block text-sm font-semibold text-ink dark:text-darktext">Pilih Mission</label><select id="hard-quiz-mission-select" class="ast-input w-full" ${missions.length ? "" : "disabled"}>${options}</select><div class="flex flex-wrap items-center justify-between gap-3"><p class="text-xs text-ink-muted dark:text-darkmuted">3 soal per batch · Maksimal 4 batch (12 soal) per sesi.</p><button type="button" data-action="generate-hard-quiz" class="btn-primary-sm" ${!selectedMission ? "disabled" : ""}>＋ Generate 3 Soal Sulit</button></div></div>
+        ${!selectedMission ? '<div class="ast-card p-8 text-center text-sm text-ink-muted dark:text-darkmuted">Buat Mission terlebih dahulu untuk memulai Quiz Sulit.</div>' : ''}
+        ${questions.length ? '<div class="flex items-center justify-between gap-3"><h2 class="font-display-tight text-xl text-ink dark:text-darktext">Batch ' + quiz.batchesGenerated + ' dari 4</h2><span class="text-xs text-ink-muted dark:text-darkmuted">' + questions.length + ' soal tersedia</span></div>' + questionHtml + '<div class="flex flex-wrap justify-between gap-3"><button type="button" data-action="submit-hard-quiz" class="btn-primary-sm">Periksa Jawaban</button><button type="button" data-action="generate-hard-quiz" class="btn-outline" ' + (quiz.batchesGenerated >= 4 ? 'disabled' : '') + '>＋ Tambah 3 Soal Sulit Lagi</button></div>' : ''}
+      </section>
+    `;
+  }
+
+  function renderAiLimit(state) {
+    const quota = state.aiQuota || {};
+    const categories = [
+      ["mission", "Generate Mission Baru", 3],
+      ["lesson", "Generate +2 Lesson", 8],
+      ["quiz", "Generate Quiz Sulit (+3 Soal)", 9],
+    ];
+    const logs = Array.isArray(quota.logs) ? quota.logs : [];
+    const totalLimit = Number(quota.total_limit || 20);
+    const used = Number(quota.total_used || 0);
+    const remaining = Math.max(0, totalLimit - used);
+    const resetText = quota.reset_at ? new Date(quota.reset_at).toLocaleString("id-ID") : "00:00";
+    const rows = categories.map(([key, label, fallbackLimit]) => {
+      const item = quota.categories?.[key] || {};
+      const limit = Number(item.limit ?? fallbackLimit);
+      const count = Number(item.used || 0);
+      const pct = Math.min(100, Math.round(count / limit * 100));
+      return '<div class="ast-card p-5 space-y-3"><div class="flex justify-between gap-3"><h3 class="font-semibold text-ink dark:text-darktext">' + label + '</h3><span class="text-sm font-bold text-brand">' + count + '/' + limit + '</span></div><div class="h-2 rounded-full bg-brand-wash dark:bg-darkraised overflow-hidden"><div class="h-full bg-brand rounded-full" style="width:' + pct + '%"></div></div><p class="text-xs text-ink-muted dark:text-darkmuted">Sisa ' + Math.max(0, limit - count) + ' permintaan</p></div>';
+    }).join("");
+    const logHtml = logs.length ? logs.map((log) => '<div class="flex flex-wrap items-center justify-between gap-2 py-3 border-b border-hairline dark:border-darkborder last:border-0"><div><p class="text-sm font-semibold text-ink dark:text-darktext">' + escapeHtml(log.detail || log.operation || "Permintaan AI") + '</p><p class="text-xs text-ink-muted dark:text-darkmuted">' + escapeHtml(log.model || "Model AI") + '</p></div><time class="text-xs text-ink-muted dark:text-darkmuted">' + escapeHtml(log.created_at ? new Date(log.created_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : "") + '</time></div>').join("") : '<p class="py-6 text-sm text-center text-ink-muted dark:text-darkmuted">Belum ada penggunaan AI hari ini.</p>';
+    return `
+      <section class="max-w-[1100px] mx-auto w-full px-5 sm:px-8 lg:px-10 py-8 sm:py-10 space-y-6">
+        <div><span class="font-accent text-2xl font-bold text-brand">Transparansi Penggunaan</span><h1 class="font-display-tight text-3xl sm:text-4xl text-ink dark:text-darktext">Limit AI</h1><p class="mt-2 text-sm text-ink-body dark:text-darkmuted">Pantau penggunaan Gemini agar permintaan AI tetap terkontrol.</p></div>
+        <section class="rounded-[24px] p-6 sm:p-8 text-white bg-gradient-to-br from-[#3A3D8A] via-[#1B1D4D] to-[#0F1030]"><p class="text-sm text-white/70">Sisa kuota harian</p><p class="mt-1 font-display-tight text-5xl font-bold">${quota.total_remaining === undefined ? remaining : Number(quota.total_remaining)}<span class="text-xl text-white/70">/${totalLimit}</span></p><div class="mt-4 h-2 rounded-full bg-white/15 overflow-hidden"><div class="h-full bg-[#FFC700] rounded-full" style="width:${Math.min(100, Math.round(used / totalLimit * 100))}%"></div></div><p class="mt-3 text-xs text-white/70">Reset kuota: ${escapeHtml(resetText)}</p></section>
+        <div class="grid md:grid-cols-3 gap-3">${rows}</div>
+        <section class="ast-card p-5 sm:p-6"><div class="flex items-center justify-between gap-3"><h2 class="font-display-tight text-xl text-ink dark:text-darktext">Riwayat Penggunaan AI Hari Ini</h2><span class="text-xs text-ink-muted dark:text-darkmuted">Log server</span></div>${logHtml}</section>
+      </section>
+    `;
+  }
+
   return {
     renderSkeletonView,
     renderBeranda,
     renderDashboard,
+    renderQuizArena,
+    renderAiLimit,
     renderMissionList,
     renderMissionWorkspace,
   };
