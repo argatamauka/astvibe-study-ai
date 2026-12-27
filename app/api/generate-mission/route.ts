@@ -85,6 +85,12 @@ export async function POST(request: Request) {
       throw new HttpError(500, "Database tidak mengembalikan ID mission.", "MISSION_ID_MISSING");
     }
 
+    const { data: xpAwarded, error: xpError } = await context.supabase.rpc('award_astvibe_xp', {
+      p_event_type: 'mission_generated',
+      p_source_id: missionId,
+    });
+    if (xpError) console.error('Mission EXP award failed:', xpError.code, xpError.message);
+
     usageFinalized = await finalizeAiUsage(quota, {
       usageId: reservation.usageId,
       userId,
@@ -105,6 +111,7 @@ export async function POST(request: Request) {
           mission_id: missionId,
           reload_required: true,
           usage_finalized: usageFinalized,
+          xp_awarded: Boolean(xpAwarded),
         },
         { headers: { "Cache-Control": "private, no-store" } },
       );
@@ -116,6 +123,7 @@ export async function POST(request: Request) {
         usage: {
           remaining_today: reservation.remainingToday,
           finalized: usageFinalized,
+          xp_awarded: Boolean(xpAwarded),
         },
       },
       { headers: { "Cache-Control": "private, no-store" } },
