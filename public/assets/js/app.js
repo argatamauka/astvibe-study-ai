@@ -8,7 +8,7 @@
   const { uid, showToast, isLessonUnlocked } = window.AST_UTILS;
 
   const state = {
-    view: 'beranda', // 'beranda' | 'mission' | 'workspace'
+    view: 'dashboard', // 'dashboard' | 'mission' | 'workspace' | 'quiz' | 'limit'
     groups: [],
     missions: [],
     selectedGroupId: 'all',
@@ -21,6 +21,9 @@
     editingGroupId: null,
     isSubmittingQuiz: false,
     cachedCloudMissionIds: [],
+    dashboard: null,
+    aiQuota: null,
+    quizArena: { selectedMissionId: null, batchesGenerated: 0, questions: [], answers: {}, submittedCount: 0, totalScore: 0 },
   };
 
   const pendingQuizSelections = {};
@@ -70,6 +73,11 @@
       state.view = 'mission';
     }
     saveState();
+  }
+
+async function loadDashboardSummary() {
+    const summary = await window.AST_AUTH.request('/api/dashboard', { method: 'GET' });
+    state.dashboard = summary;
   }
 
   // ---------- Tema ----------
@@ -144,11 +152,9 @@
     const mobileCount = document.getElementById('mobile-mission-count');
     if (desktopCount) desktopCount.textContent = countStr;
     if (mobileCount) mobileCount.textContent = countStr;
-
-    const isBeranda = state.view === 'beranda';
     document.querySelectorAll('.sidebar-nav-btn[data-nav], .mobile-nav-btn[data-nav]').forEach((btn) => {
       const nav = btn.getAttribute('data-nav');
-      const active = (nav === 'beranda' && isBeranda) || (nav === 'mission' && !isBeranda);
+      const active = nav === state.view || (state.view === 'workspace' && nav === 'mission');
       btn.setAttribute('aria-current', active ? 'page' : 'false');
       btn.classList.toggle('bg-brand-wash', active);
       btn.classList.toggle('dark:bg-darkraised', active);
@@ -164,22 +170,22 @@
   function renderApp(scrollTop = false) {
     const main = document.getElementById('app-main');
     if (!main) return;
-
     updateSidebarActiveState();
-
-    if (state.view === 'beranda') {
+    if (state.view === 'dashboard') {
+      main.innerHTML = window.AST_VIEWS.renderDashboard(state);
+    } else if (state.view === 'beranda') {
       main.innerHTML = window.AST_VIEWS.renderBeranda(state);
     } else if (state.view === 'workspace') {
       main.innerHTML = window.AST_VIEWS.renderMissionWorkspace(state, pendingQuizSelections);
+    } else if (state.view === 'quiz') {
+      main.innerHTML = window.AST_VIEWS.renderQuizArena(state);
+    } else if (state.view === 'limit') {
+      main.innerHTML = window.AST_VIEWS.renderAiLimit(state);
     } else {
       main.innerHTML = window.AST_VIEWS.renderMissionList(state);
     }
-
     if (scrollTop) window.AST_ANIM.jumpToTopInstant();
-
-    requestAnimationFrame(() => {
-      window.AST_ANIM.initViewAnimations(main);
-    });
+    requestAnimationFrame(() => window.AST_ANIM.initViewAnimations(main));
   }
 
   function navigateTo(view) {
@@ -189,6 +195,7 @@
     if (view !== 'workspace') {
       state.activeMissionId = null;
     }
+    state.view = 'dashboard';
     renderApp(true);
   }
 
@@ -659,6 +666,7 @@
     loadState();
     try {
       await syncCloudState();
+      await loadDashboardSummary();
     } catch (error) {
       showToast(error.message || 'Gagal memperbarui data dari cloud.', 'error');
     }
