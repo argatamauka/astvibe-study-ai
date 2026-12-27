@@ -32,19 +32,17 @@
 
   // ---------- Persistensi ----------
   function loadState() {
+    // Mission, lesson, quiz, dan grup selalu dimuat dari Supabase.
+    // localStorage hanya menyimpan ID cache untuk diagnostik, bukan data akun.
+    state.groups = [];
+    state.missions = [];
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        state.groups = Array.isArray(parsed.groups) ? parsed.groups : [];
-        state.missions = Array.isArray(parsed.missions) ? parsed.missions : [];
-        state.cachedCloudMissionIds = Array.isArray(parsed.cloudMissionIds)
-          ? parsed.cloudMissionIds
-          : [];
-      }
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      state.cachedCloudMissionIds = Array.isArray(raw?.cloudMissionIds)
+        ? raw.cloudMissionIds
+        : [];
     } catch {
-      state.groups = [];
-      state.missions = [];
+      state.cachedCloudMissionIds = [];
     }
   }
 
@@ -53,15 +51,12 @@
       localStorage.setItem(
         STORAGE_KEY,
         JSON.stringify({
-          groups: state.groups,
-          missions: state.missions,
-          cloudMissionIds: state.missions
-            .filter((mission) => !mission.is_demo && !mission.is_local_legacy)
-            .map((mission) => mission.id),
+          cloudMissionIds: state.missions.map((mission) => mission.id),
+          cachedAt: new Date().toISOString(),
         })
       );
     } catch {
-      showToast('Gagal menyimpan data ke localStorage browser.', 'error');
+      showToast('Cache lokal tidak dapat diperbarui. Data utama tetap tersimpan di server.', 'warning');
     }
   }
 
@@ -355,32 +350,21 @@
     renderApp(false);
 
     try {
-      if (mission.is_demo) {
-        await new Promise((r) => setTimeout(r, 650));
-        const nextLessons = window.AST_DEMO_DATA.getNextDemoLessons(startIndex, 2);
-        if (nextLessons.length > 0) {
-          mission.lessons.push(...nextLessons);
-          saveState();
-          showToast(`${nextLessons.length} lesson demo berhasil ditambahkan!`, 'success');
-        }
-      } else if (mission.is_local_legacy) {
-        showToast('Mission lama ini hanya tersimpan di browser dan belum dapat dilanjutkan ke database.', 'error');
-      } else {
-        const res = await window.AST_GEMINI.generateNextLessons({
-          mission,
-          startIndex,
-          count: 2,
-        });
-        if (!res.mission?.id) throw new Error('Mission terbaru tidak berhasil dimuat dari database.');
-        const missionIndex = state.missions.findIndex((item) => item.id === mission.id);
-        if (missionIndex >= 0) {
-          state.missions[missionIndex] = res.mission;
-          state.cachedCloudMissionIds = state.missions
-            .filter((item) => !item.is_demo && !item.is_local_legacy)
-            .map((item) => item.id);
-          saveState();
-          showToast(`${(res.lessons || []).length} lesson berikutnya berhasil ditambahkan!`, 'success');
-        }
+      if (mission.is_demo || mission.is_local_legacy) {
+        throw new Error('Mission ini bukan data cloud dan tidak dapat dilanjutkan.');
+      }
+      const res = await window.AST_GEMINI.generateNextLessons({
+        mission,
+        startIndex,
+        count: 2,
+      });
+      if (!res.mission?.id) throw new Error('Mission terbaru tidak berhasil dimuat dari database.');
+      const missionIndex = state.missions.findIndex((item) => item.id === mission.id);
+      if (missionIndex >= 0) {
+        state.missions[missionIndex] = res.mission;
+        state.cachedCloudMissionIds = state.missions.map((item) => item.id);
+        saveState();
+        showToast(`${(res.lessons || []).length} lesson berikutnya berhasil ditambahkan!`, 'success');
       }
     } catch (err) {
       showToast(err.message || 'Gagal menambah lesson baru.', 'error');
