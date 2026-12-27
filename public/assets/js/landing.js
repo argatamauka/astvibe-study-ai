@@ -21,46 +21,56 @@
   });
   updateThemeIcon();
 
-  (async () => {
-    try {
-      if (window.supabase?.createClient) {
-        const response = await fetch('/api/client-config', { cache: 'no-store' });
-        const config = await response.json();
-        if (response.ok && config.url && config.publishableKey) {
-          const client = window.supabase.createClient(config.url, config.publishableKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
-          const { data } = await client.auth.getSession();
-          if (data.session) { window.location.replace('/app.html'); return; }
-        }
-      }
-    } catch (_) {}
-  })();
-
-  let lenis = null;
-  if (window.Lenis) {
-    lenis = new window.Lenis({ autoRaf: true, smoothWheel: true });
-  }
-
   const preloader = document.getElementById('landing-preloader');
   const hidePreloader = () => {
     if (!preloader) return;
     preloader.style.opacity = '0';
     setTimeout(() => preloader.remove(), 350);
   };
-  window.addEventListener('load', () => setTimeout(hidePreloader, 250), { once: true });
-  setTimeout(hidePreloader, 4000);
+  const failsafe = setTimeout(hidePreloader, 5000);
 
-  const main = document.getElementById('landing-main');
-  if (main && window.AST_VIEWS?.renderBeranda) {
-    main.innerHTML = window.AST_VIEWS.renderBeranda({ missions: [] });
+  async function init() {
+    try {
+      if (window.supabase?.createClient) {
+        const response = await fetch('/api/client-config', { cache: 'no-store' });
+        const config = await response.json();
+        if (response.ok && config.url && config.publishableKey) {
+          const client = window.supabase.createClient(config.url, config.publishableKey, {
+            auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+          });
+          const { data } = await client.auth.getSession();
+          if (data.session) {
+            window.location.replace('/app.html');
+            return;
+          }
+        }
+      }
+    } catch (_) {
+      // Public landing remains accessible when auth configuration is temporarily unavailable.
+    }
+
+    const main = document.getElementById('landing-main');
+    if (main && window.AST_VIEWS?.renderBeranda) {
+      main.innerHTML = window.AST_VIEWS.renderBeranda({ missions: [] });
+    }
+
+    if (window.Lenis) {
+      new window.Lenis({ autoRaf: true, smoothWheel: true });
+    }
+
+    if (window.gsap && window.ScrollTrigger) {
+      gsap.registerPlugin(ScrollTrigger);
+      gsap.utils.toArray('[data-gsap-words]').forEach((element) => {
+        gsap.from(element, { opacity: 0, y: 28, duration: 0.8, ease: 'power3.out', scrollTrigger: { trigger: element, start: 'top 85%' } });
+      });
+      gsap.utils.toArray('[data-gsap-text]').forEach((element) => {
+        gsap.from(element, { opacity: 0, y: 18, duration: 0.7, delay: 0.1, ease: 'power2.out', scrollTrigger: { trigger: element, start: 'top 88%' } });
+      });
+    }
+
+    clearTimeout(failsafe);
+    setTimeout(hidePreloader, 250);
   }
 
-  if (window.gsap && window.ScrollTrigger) {
-    gsap.registerPlugin(ScrollTrigger);
-    gsap.utils.toArray('[data-gsap-words]').forEach((element) => {
-      gsap.from(element, { opacity: 0, y: 28, duration: 0.8, ease: 'power3.out', scrollTrigger: { trigger: element, start: 'top 85%' } });
-    });
-    gsap.utils.toArray('[data-gsap-text]').forEach((element) => {
-      gsap.from(element, { opacity: 0, y: 18, duration: 0.7, delay: 0.1, ease: 'power2.out', scrollTrigger: { trigger: element, start: 'top 88%' } });
-    });
-  }
+  void init();
 })();
