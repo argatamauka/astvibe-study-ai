@@ -693,6 +693,11 @@ window.AST_VIEWS = (function () {
     const nextUnlocked = activeIdx + 1 < mission.lessons.length && isLessonUnlocked(mission, activeIdx + 1);
     const canGenerateMore = mission.lessons.length < mission.outline_titles.length;
     const isLastGenerated = activeIdx === mission.lessons.length - 1;
+    const nextOutlinePreview = (mission.outline_titles || []).slice(mission.lessons.length, mission.lessons.length + 3);
+    const outlinePreviewHtml = nextOutlinePreview.length
+      ? '<div class="mt-5 pt-4 border-t border-hairline dark:border-darkborder"><p class="text-[11px] font-bold uppercase tracking-wide text-ink-muted dark:text-darkmuted mb-2">Preview Lesson Berikutnya</p><ol class="space-y-2">' + nextOutlinePreview.map((title, index) => '<li class="flex items-start gap-2 text-xs text-ink-muted dark:text-darkmuted"><span class="font-bold text-brand">' + (mission.lessons.length + index + 1) + '.</span><span>' + escapeHtml(title) + '</span></li>').join('') + '</ol></div>'
+      : '<div class="mt-5 pt-4 border-t border-hairline dark:border-darkborder text-xs font-semibold text-emerald-700 dark:text-emerald-300">Semua Lesson Sudah Lengkap</div>';
+
 
     const currentQuizKey = `${mission.id}:${lesson.id}`;
     const selectedAnswers = pendingSelections[currentQuizKey] || lesson.last_answers || {};
@@ -883,6 +888,7 @@ window.AST_VIEWS = (function () {
               <button type="button" data-action="open-flashcards" class="btn-outline min-h-[40px] px-3 text-xs">🃏 Flashcard</button>
               <button type="button" data-action="open-cheat-sheet" class="btn-outline min-h-[40px] px-3 text-xs">📄 Ringkasan PDF</button>
               <button type="button" data-action="scroll-to-note" class="btn-outline min-h-[40px] px-3 text-xs">📝 Catatan</button>
+              <button type="button" data-action="edit-mission" data-mission-id="${escapeHtml(mission.id)}" class="btn-outline min-h-[40px] px-3 text-xs">✎ Edit</button>
               <label for="workspace-group-select" class="text-xs font-semibold text-ink-muted dark:text-darkmuted">Grup:</label>
               <select id="workspace-group-select" data-mission-id="${escapeHtml(mission.id)}" class="ast-input min-h-[40px] py-1.5 text-xs sm:text-sm w-auto">
                 <option value="" ${!mission.group_id ? 'selected' : ''}>Tanpa Grup</option>
@@ -895,6 +901,7 @@ window.AST_VIEWS = (function () {
                   )
                   .join('')}
               </select>
+              <span class="px-3 py-2 rounded-full bg-brand-wash dark:bg-darkraised text-brand-dark dark:text-brand text-[11px] font-bold">${stats.generated}/${stats.total} Lesson · ${stats.percent}%</span>
             </div>
           </div>
 
@@ -953,6 +960,7 @@ window.AST_VIEWS = (function () {
               <div class="space-y-2">
                 ${renderLessonListItems(mission, activeIdx)}
               </div>
+              ${outlinePreviewHtml}
             </div>
           </aside>
 
