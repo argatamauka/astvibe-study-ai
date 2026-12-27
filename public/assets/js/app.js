@@ -668,8 +668,10 @@ async function generateHardQuizBatch() {
     const back = document.getElementById('flashcard-back-text');
     const counter = document.getElementById('flashcard-counter');
     const masterButton = document.querySelector('[data-action="master-flashcard"]');
+    const filterButton = document.querySelector('[data-action="toggle-unmastered-flashcards"]');
+    if (filterButton) filterButton.textContent = state.flashcards.filterUnmastered ? 'Tampilkan Semua' : 'Belum Paham';
     if (!card) {
-      if (front) front.textContent = 'Belum ada kartu untuk ditampilkan';
+      if (front) front.textContent = state.flashcards.filterUnmastered ? 'Semua kartu sudah Paham!' : 'Belum ada kartu untuk ditampilkan';
       if (back) back.textContent = 'Buka lesson dan pastikan istilah kunci tersedia.';
       if (counter) counter.textContent = '0 kartu';
       if (inner) inner.classList.remove('is-flipped');
