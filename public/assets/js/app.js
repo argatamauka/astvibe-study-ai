@@ -51,10 +51,20 @@
       state.cachedCloudMissionIds = Array.isArray(parsed.cloudMissionIds)
         ? parsed.cloudMissionIds.filter((id) => typeof id === 'string')
         : [];
+      if (parsed.quizSession && typeof parsed.quizSession.missionId === 'string' && typeof parsed.quizSession.sessionId === 'string') {
+        state.quizArena = {
+          selectedMissionId: parsed.quizSession.missionId,
+          sessionId: parsed.quizSession.sessionId,
+          batches: [],
+          batchesGenerated: 0,
+          generating: false,
+        };
+      }
     } catch {
       state.groups = [];
       state.missions = [];
       state.cachedCloudMissionIds = [];
+      state.quizArena = { selectedMissionId: null, sessionId: null, batches: [], batchesGenerated: 0, generating: false };
     }
   }
 
@@ -62,6 +72,9 @@
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         cloudMissionIds: state.missions.map((mission) => mission.id).filter(Boolean),
+        quizSession: state.quizArena?.sessionId && state.quizArena?.selectedMissionId
+          ? { missionId: state.quizArena.selectedMissionId, sessionId: state.quizArena.sessionId }
+          : null,
         cachedAt: new Date().toISOString(),
       }));
     } catch {
@@ -248,6 +261,7 @@ async function loadDashboardSummary() {
     state.mobileLessonListOpen = false;
     if (view !== 'workspace') state.activeMissionId = null;
     if (view === 'workspace' && state.activeMissionId) void loadWorkspaceSupport(state.activeMissionId);
+    if (view === 'quiz' && state.quizArena?.sessionId) void loadHardQuizSession();
     if (view === 'dashboard' || view === 'limit') void Promise.all([loadDashboardSummary(), loadAiQuotaSummary()]).catch((error) => {
       showToast(error.message || 'Gagal memuat ringkasan dashboard.', 'error');
     });
@@ -526,6 +540,9 @@ async function generateHardQuizBatch() {
       return;
     }
     const sessionId = quiz.sessionId || crypto.randomUUID();
+    quiz.sessionId = sessionId;
+    quiz.selectedMissionId = missionId;
+    saveState();
     const batchNumber = batches.length + 1;
     if (batchNumber > 4) {
       showToast('Sesi ini sudah mencapai 4 batch Quiz Sulit.', 'info');
@@ -551,6 +568,7 @@ async function generateHardQuizBatch() {
         result: null,
       });
       quiz.batchesGenerated = quiz.batches.length;
+      saveState();
       await loadAiQuotaSummary();
       showToast('3 soal Quiz Sulit berhasil dibuat.', 'success');
     } catch (error) {
@@ -587,6 +605,7 @@ async function generateHardQuizBatch() {
       batch.questions = questions.map((question) => ({ ...question, ...(feedbackById.get(question.id) || {}) }));
       batch.result = result;
       batch.submitted = true;
+      saveState();
       await Promise.all([loadDashboardSummary(), loadAiQuotaSummary()]);
       showToast(
         'Skor ' + Number(result.correct_answers || 0) + '/3 · +' + Number(result.xp_awarded || 0) + ' EXP',
@@ -1042,7 +1061,7 @@ function updateQuotaCountdown() {
     // Reassign grup dari dalam workspace
     document.addEventListener('change', (e) => {
       if (e.target.id === 'hard-quiz-mission-select') {
-        state.quizArena = { selectedMissionId: e.target.value || null, sessionId: null, batches: [], batchesGenerated: 0, generating: false };
+        state.quizArena = { selectedMissionId: e.target.value || null, sessionId: null, batches: [], batchesGenerated: 0, generating: false }; saveState();
         renderApp(false);
         return;
       }
