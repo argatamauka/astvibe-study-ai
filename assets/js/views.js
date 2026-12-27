@@ -90,9 +90,6 @@ window.AST_VIEWS = (function () {
                     <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
                   </svg>
                 </button>
-                <button type="button" data-action="load-demo-and-open" class="btn-outline min-h-[54px] px-6 text-[15px] font-semibold">
-                  Coba Contoh Demo
-                </button>
               </div>
 
               <div class="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs sm:text-sm text-ink-muted dark:text-darkmuted">
