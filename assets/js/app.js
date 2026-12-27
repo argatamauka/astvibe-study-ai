@@ -571,8 +571,6 @@
 
       if (action === 'open-generate-modal') {
         openGenerateMissionModal();
-      } else if (action === 'load-demo-and-open') {
-        loadDemoAndOpen();
       } else if (action === 'scroll-to-anatomy') {
         window.AST_ANIM.smoothScrollTo('#anatomi-lesson', -20);
       } else if (action === 'open-create-group') {
