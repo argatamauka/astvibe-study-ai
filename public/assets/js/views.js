@@ -1094,9 +1094,113 @@ window.AST_VIEWS = (function () {
     `;
   }
 
+
+  function getLevelSummary(xpValue) {
+    let xp = Math.max(0, Number(xpValue) || 0);
+    let level = 1;
+    let required = 100;
+    while (xp >= required) {
+      xp -= required;
+      level += 1;
+      required = 100 + (level - 1) * 50;
+    }
+    const ranks = [
+      [1, "Pemula Curi Start"],
+      [3, "Pembelajar Aktif"],
+      [5, "Penakluk Silabus"],
+      [8, "Strategis Kuliah"],
+      [12, "Master Curi Start"],
+      [18, "Grandmaster Akademik"],
+    ];
+    let rank = ranks[0][1];
+    for (const [minLevel, label] of ranks) if (level >= minLevel) rank = label;
+    return { level, rank, currentXp: xp, requiredXp: required, progress: Math.round((xp / required) * 100), remaining: required - xp };
+  }
+
+  function renderDashboard(state) {
+    const summary = state.dashboard || {};
+    const profile = summary.profile || {};
+    const xp = getLevelSummary(summary.xp_total || 0);
+    const missions = Array.isArray(state.missions) ? state.missions : [];
+    const totalLessons = missions.reduce((sum, mission) => sum + (mission.lessons?.length || 0), 0);
+    const completedLessons = missions.reduce((sum, mission) => sum + (mission.lessons || []).filter((lesson) => lesson.is_completed).length, 0);
+    const averageProgress = missions.length
+      ? Math.round(missions.reduce((sum, mission) => sum + ((mission.lessons || []).filter((lesson) => lesson.is_completed).length / Math.max(1, mission.total_lessons || mission.outline_titles?.length || 12)) * 100, 0) / missions.length)
+      : 0;
+    const streak = Number(summary.streak?.current_streak || 0);
+    const latest = missions[0] || null;
+    const latestDone = latest ? (latest.lessons || []).filter((lesson) => lesson.is_completed).length : 0;
+    const latestTotal = latest ? (latest.total_lessons || latest.outline_titles?.length || 12) : 0;
+    const latestPct = latestTotal ? Math.round(latestDone / latestTotal * 100) : 0;
+    const recent = Array.isArray(summary.xp_events) ? summary.xp_events : [];
+    const greetingName = (profile.full_name || profile.email || "Mahasiswa").split(" ")[0];
+    const avatar = profile.avatar_url
+      ? '<img src="' + escapeHtml(profile.avatar_url) + '" alt="" class="w-10 h-10 rounded-full object-cover">'
+      : '<span class="w-10 h-10 rounded-full bg-brand-wash text-brand-dark dark:bg-darkraised dark:text-brand flex items-center justify-center font-bold">' + escapeHtml((greetingName[0] || "A").toUpperCase()) + '</span>';
+    const recentHtml = recent.length ? recent.map((event) => {
+      const reason = String(event.event_type || "Aktivitas belajar").replaceAll("_", " ");
+      const date = event.created_at ? new Date(event.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "short" }) : "";
+      return '<div class="flex items-center justify-between gap-3 py-3 border-b border-hairline dark:border-darkborder last:border-0"><div class="min-w-0"><p class="text-sm font-semibold text-ink dark:text-darktext capitalize">' + escapeHtml(reason) + '</p><p class="text-xs text-ink-muted dark:text-darkmuted">' + escapeHtml(date) + '</p></div><span class="text-sm font-bold text-emerald-600 dark:text-emerald-400">+' + Math.max(0, Number(event.points) || 0) + ' EXP</span></div>';
+    }).join("") : '<p class="py-6 text-sm text-ink-muted dark:text-darkmuted text-center">Belum ada aktivitas EXP. Selesaikan lesson dan kuis untuk mulai mengumpulkannya.</p>';
+
+    return `
+      <section class="max-w-[1200px] mx-auto w-full px-5 sm:px-8 lg:px-10 py-8 sm:py-10 space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <span class="font-accent text-2xl font-bold text-brand">Selamat belajar!</span>
+            <h1 class="font-display-tight text-3xl sm:text-4xl text-ink dark:text-darktext">Halo, ${escapeHtml(greetingName)} 👋</h1>
+            <p class="mt-1 text-sm text-ink-body dark:text-darkmuted">Satu langkah kecil hari ini membawa kamu lebih siap di kelas.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-action="open-generate-modal" class="btn-primary-sm">＋ Generate Mission</button>
+            <button type="button" data-nav="quiz" class="btn-outline">🧠 Latihan Quiz Sulit</button>
+          </div>
+        </div>
+
+        <section class="rounded-[24px] p-6 sm:p-8 text-white bg-gradient-to-br from-[#3A3D8A] via-[#1B1D4D] to-[#0F1030] shadow-xl overflow-hidden relative">
+          <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+            <div class="space-y-2">
+              <div class="flex items-center gap-2"><span class="px-3 py-1 rounded-full bg-white/15 text-xs font-bold">LEVEL ${xp.level}</span><span class="font-accent text-lg text-[#FFC7A0]">${escapeHtml(xp.rank)}</span></div>
+              <p class="text-sm text-white/75">Total EXP</p>
+              <p class="font-display-tight text-4xl sm:text-5xl font-bold">${Number(summary.xp_total || 0).toLocaleString("id-ID")} <span class="text-lg text-white/70">EXP</span></p>
+            </div>
+            <div class="w-full sm:max-w-[360px] space-y-2">
+              <div class="flex justify-between text-xs text-white/75"><span>Progres ke Level ${xp.level + 1}</span><span>${xp.progress}%</span></div>
+              <div class="h-3 rounded-full bg-white/15 overflow-hidden"><div class="h-full rounded-full bg-[#FFC700]" style="width:${xp.progress}%"></div></div>
+              <p class="text-xs text-white/70">Butuh ${xp.remaining} EXP lagi untuk naik level.</p>
+            </div>
+          </div>
+        </section>
+
+        <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+          <article class="ast-card p-4 sm:p-5"><p class="text-xs text-ink-muted dark:text-darkmuted">Total Mission</p><p class="mt-2 text-2xl font-display-tight font-bold text-ink dark:text-darktext">${missions.length}</p><p class="text-xs text-ink-muted dark:text-darkmuted">Rata-rata progres ${averageProgress}%</p></article>
+          <article class="ast-card p-4 sm:p-5"><p class="text-xs text-ink-muted dark:text-darkmuted">Lesson Tuntas</p><p class="mt-2 text-2xl font-display-tight font-bold text-ink dark:text-darktext">${completedLessons}</p><p class="text-xs text-ink-muted dark:text-darkmuted">Dari ${totalLessons} lesson tersedia</p></article>
+          <article class="ast-card p-4 sm:p-5"><p class="text-xs text-ink-muted dark:text-darkmuted">Streak Belajar</p><p class="mt-2 text-2xl font-display-tight font-bold text-ink dark:text-darktext">🔥 ${streak} hari</p><p class="text-xs text-ink-muted dark:text-darkmuted">Konsisten sedikit demi sedikit</p></article>
+          <button type="button" data-nav="limit" class="ast-card p-4 sm:p-5 text-left hover:border-brand transition"><p class="text-xs text-ink-muted dark:text-darkmuted">Kuota AI</p><p class="mt-2 text-2xl font-display-tight font-bold text-ink dark:text-darktext">${state.aiQuota?.remainingToday ?? "—"}</p><p class="text-xs text-ink-muted dark:text-darkmuted">Sisa permintaan hari ini · Lihat detail</p></button>
+        </div>
+
+        <div class="grid lg:grid-cols-5 gap-4">
+          <section class="lg:col-span-3 ast-card p-5 sm:p-6">
+            <div class="flex items-center justify-between gap-3 mb-4"><h2 class="font-display-tight text-xl text-ink dark:text-darktext">Lanjutkan Curi Start</h2><button type="button" data-nav="mission" class="text-xs font-bold text-brand">Semua Mission →</button></div>
+            ${latest ? `
+              <div class="rounded-2xl bg-brand-wash/60 dark:bg-darkraised p-5">
+                <div class="flex items-start justify-between gap-3"><div><p class="text-xs font-bold uppercase tracking-wide text-brand-dark dark:text-brand">Mission Terbaru</p><h3 class="mt-1 font-display-tight text-xl text-ink dark:text-darktext">${escapeHtml(latest.title)}</h3><p class="mt-1 text-xs text-ink-muted dark:text-darkmuted">${latestDone}/${latestTotal} lesson tuntas</p></div><span class="text-sm font-bold text-brand">${latestPct}%</span></div>
+                <div class="mt-4 h-2 rounded-full bg-white dark:bg-black/20 overflow-hidden"><div class="h-full bg-brand rounded-full" style="width:${latestPct}%"></div></div>
+                <div class="mt-4 flex flex-wrap gap-2"><button type="button" data-action="open-mission" data-mission-id="${escapeHtml(latest.id)}" class="btn-primary-sm">Lanjut Belajar</button><button type="button" data-nav="quiz" class="btn-outline">Quiz Sulit</button></div>
+              </div>
+            ` : '<div class="py-8 text-center"><p class="text-sm text-ink-muted dark:text-darkmuted">Belum ada Mission. Mulai dengan membuat Mission pertamamu.</p><button type="button" data-action="open-generate-modal" class="btn-primary-sm mt-4">＋ Generate Mission</button></div>'}
+          </section>
+          <section class="lg:col-span-2 ast-card p-5 sm:p-6"><div class="flex items-center justify-between gap-3"><h2 class="font-display-tight text-xl text-ink dark:text-darktext">Aktivitas EXP Terbaru</h2><span class="text-xs text-ink-muted dark:text-darkmuted">Riwayat akun</span></div>${recentHtml}</section>
+        </div>
+        <div class="flex items-center gap-3 text-xs text-ink-muted dark:text-darkmuted">${avatar}<div class="min-w-0"><p class="font-semibold text-ink dark:text-darktext truncate">${escapeHtml(profile.full_name || "Akun ASTvibe")}</p><p class="truncate">${escapeHtml(profile.email || "")}</p></div></div>
+      </section>
+    `;
+  }
+
   return {
     renderSkeletonView,
     renderBeranda,
+    renderDashboard,
     renderMissionList,
     renderMissionWorkspace,
   };
