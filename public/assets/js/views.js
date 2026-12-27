@@ -84,8 +84,8 @@ window.AST_VIEWS = (function () {
               </p>
 
               <div class="mt-8 flex flex-wrap items-center gap-3.5">
-                <button type="button" data-action="open-generate-modal" class="btn-primary-lg">
-                  <span>Generate Mission Pertama</span>
+                <button type="button" data-action="go-to-login" class="btn-primary-lg">
+                  <span>Masuk untuk Mulai</span>
                   <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
                   </svg>
