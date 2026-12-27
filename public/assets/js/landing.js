@@ -1,5 +1,5 @@
 (function () {
-  const THEME_KEY = 'astvibe-study-ai-theme-v1';
+  const THEME_KEY = 'astvibe_study_ai_theme';
   const root = document.documentElement;
   const stored = localStorage.getItem(THEME_KEY);
   if (stored === 'dark') root.classList.add('dark');
@@ -34,6 +34,20 @@
       }
     } catch (_) {}
   })();
+
+  let lenis = null;
+  if (window.Lenis) {
+    lenis = new window.Lenis({ autoRaf: true, smoothWheel: true });
+  }
+
+  const preloader = document.getElementById('landing-preloader');
+  const hidePreloader = () => {
+    if (!preloader) return;
+    preloader.style.opacity = '0';
+    setTimeout(() => preloader.remove(), 350);
+  };
+  window.addEventListener('load', () => setTimeout(hidePreloader, 250), { once: true });
+  setTimeout(hidePreloader, 4000);
 
   const main = document.getElementById('landing-main');
   if (main && window.AST_VIEWS?.renderBeranda) {
