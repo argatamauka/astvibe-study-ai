@@ -61,6 +61,7 @@ export async function POST(request: Request) {
     });
 
     const { data: createData, error: createError } = await context.supabase.rpc("create_mission_atomic", {
+      p_usage_id: reservation.usageId,
       p_title: title,
       p_description: description,
       p_goal: goals,
