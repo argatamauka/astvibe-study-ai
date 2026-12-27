@@ -843,7 +843,7 @@ window.AST_VIEWS = (function () {
           <p class="mt-1.5 text-sm leading-relaxed text-ink-body dark:text-darkbody">
             ${escapeHtml(lesson.practical_example.scenario)}
           </p>
-          <pre class="lesson-code-block mt-4 whitespace-pre-wrap">${escapeHtml(lesson.practical_example.code_or_steps)}</pre>
+          <div class="relative mt-4"><pre id="lesson-example-code" class="lesson-code-block whitespace-pre-wrap">${escapeHtml(lesson.practical_example.code_or_steps)}</pre><button type="button" data-action="copy-example-code" class="absolute top-2 right-2 px-3 py-1.5 rounded-full bg-white/15 text-white text-[11px] font-bold">Salin</button></div>
           <p class="mt-3.5 text-sm font-medium text-[#1B1D4D] dark:text-[#C7C9F0] flex items-start gap-2">
             <svg class="w-4 h-4 mt-0.5 shrink-0 text-brand" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
             <span><strong>Intisari:</strong> ${escapeHtml(lesson.practical_example.takeaway)}</span>
@@ -985,7 +985,10 @@ window.AST_VIEWS = (function () {
             <button type="button" data-nav="mission" class="btn-outline min-h-[40px] px-4 text-xs sm:text-sm">
               ← Kembali ke Daftar Mission
             </button>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" data-action="open-flashcards" class="btn-outline min-h-[40px] px-3 text-xs">🃏 Flashcard</button>
+              <button type="button" data-action="open-cheat-sheet" class="btn-outline min-h-[40px] px-3 text-xs">📄 Ringkasan PDF</button>
+              <button type="button" data-action="scroll-to-note" class="btn-outline min-h-[40px] px-3 text-xs">📝 Catatan</button>
               <label for="workspace-group-select" class="text-xs font-semibold text-ink-muted dark:text-darkmuted">Grup:</label>
               <select id="workspace-group-select" data-mission-id="${escapeHtml(mission.id)}" class="ast-input min-h-[40px] py-1.5 text-xs sm:text-sm w-auto">
                 <option value="" ${!mission.group_id ? 'selected' : ''}>Tanpa Grup</option>
