@@ -429,6 +429,24 @@
     </div>
   </div>
 
+  <!-- Modal: Flashcard 3D -->
+  <div id="modal-flashcards" role="dialog" aria-modal="true" aria-labelledby="flashcard-modal-title" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/60 dark:bg-black/80 backdrop-blur-sm">
+    <div class="ast-card w-full max-w-xl p-5 sm:p-7">
+      <div class="flex items-start justify-between gap-3"><div><span class="font-accent text-xl font-bold text-brand">Hafalan Cepat</span><h2 id="flashcard-modal-title" class="font-display-tight text-2xl text-ink dark:text-darktext">Flashcard Istilah Kunci</h2><p id="flashcard-counter" class="text-xs text-ink-muted dark:text-darkmuted mt-1"></p></div><button type="button" data-action="close-flashcards" class="btn-outline min-h-[40px] px-3">Tutup</button></div>
+      <div id="flashcard-stage" class="flashcard-scene mt-5" data-action="flip-flashcard" role="button" tabindex="0" aria-label="Balik kartu flashcard"><div id="flashcard-inner" class="flashcard-inner"><div class="flashcard-face flashcard-front"><span class="text-xs font-bold uppercase tracking-widest text-brand">Istilah</span><p id="flashcard-front-text" class="font-display-tight text-2xl sm:text-3xl text-ink dark:text-darktext text-center"></p><span class="text-xs text-ink-muted dark:text-darkmuted">Ketuk kartu untuk melihat definisi</span></div><div class="flashcard-face flashcard-back"><span class="text-xs font-bold uppercase tracking-widest text-brand">Definisi</span><p id="flashcard-back-text" class="text-base leading-relaxed text-ink dark:text-darktext text-center"></p></div></div></div>
+      <div class="mt-5 flex flex-wrap items-center justify-between gap-2"><button type="button" data-action="shuffle-flashcards" class="btn-outline">Acak</button><button type="button" data-action="toggle-unmastered-flashcards" class="btn-outline">Belum Paham</button><div class="flex gap-2"><button type="button" data-action="master-flashcard" class="btn-primary-sm">✓ Tandai Paham</button><button type="button" data-action="next-flashcard" class="btn-outline">Berikutnya →</button></div></div>
+    </div>
+  </div>
+
+  <!-- Modal: Cheat Sheet -->
+  <div id="modal-cheat-sheet" role="dialog" aria-modal="true" aria-labelledby="cheat-sheet-title" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-ink/60 dark:bg-black/80 backdrop-blur-sm">
+    <div class="ast-card w-full max-w-4xl max-h-[92vh] flex flex-col p-5 sm:p-7">
+      <div class="flex items-start justify-between gap-3"><div><span class="font-accent text-xl font-bold text-brand">Siap Bawa ke Kelas</span><h2 id="cheat-sheet-title" class="font-display-tight text-2xl text-ink dark:text-darktext">Ringkasan Cheat Sheet</h2></div><button type="button" data-action="close-cheat-sheet" class="btn-outline min-h-[40px] px-3">Tutup</button></div>
+      <div id="cheat-sheet-content" class="mt-4 overflow-y-auto flex-1 space-y-5"></div>
+      <div class="mt-4 pt-4 border-t border-hairline dark:border-darkborder flex flex-wrap justify-end gap-2"><button type="button" data-action="copy-cheat-sheet" class="btn-outline">Salin Teks</button><button type="button" data-action="print-cheat-sheet" class="btn-primary-sm">Cetak / Simpan PDF</button></div>
+    </div>
+  </div>
+
   <!-- Modal: Konfirmasi Hapus (Pengganti confirm() browser) -->
   <div
     id="modal-confirm"
