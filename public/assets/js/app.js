@@ -81,6 +81,12 @@ async function loadDashboardSummary() {
     updateSidebarProfile();
   }
 
+  async function loadAiQuotaSummary() {
+    const summary = await window.AST_AUTH.request('/api/ai-usage', { method: 'GET' });
+    state.aiQuota = summary;
+    updateSidebarProfile();
+  }
+
   function updateSidebarProfile() {
     const profile = state.dashboard?.profile || {};
     const xpTotal = Number(state.dashboard?.xp_total || 0);
@@ -233,7 +239,7 @@ async function loadDashboardSummary() {
     state.view = view;
     state.mobileLessonListOpen = false;
     if (view !== 'workspace') state.activeMissionId = null;
-    if (view === 'dashboard') void loadDashboardSummary().catch((error) => {
+    if (view === 'dashboard' || view === 'limit') void Promise.all([loadDashboardSummary(), loadAiQuotaSummary()]).catch((error) => {
       showToast(error.message || 'Gagal memuat ringkasan dashboard.', 'error');
     });
     renderApp(true);
@@ -707,6 +713,7 @@ async function loadDashboardSummary() {
     try {
       await syncCloudState();
       await loadDashboardSummary();
+      await loadAiQuotaSummary();
     } catch (error) {
       showToast(error.message || 'Gagal memperbarui data dari cloud.', 'error');
     }
@@ -732,6 +739,7 @@ async function loadDashboardSummary() {
     try {
       await syncCloudState();
       await loadDashboardSummary();
+      await loadAiQuotaSummary();
     } catch (error) {
       showToast(error.message || 'Gagal memuat data cloud. Periksa koneksi lalu muat ulang.', 'error');
     }
