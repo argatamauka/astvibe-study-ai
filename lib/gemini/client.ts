@@ -71,6 +71,30 @@ async function generateJson<T>(
         lastError = new HttpError(503, `Model ${model} sedang tidak tersedia. Mencoba fallback berikutnya.`, "GEMINI_UNAVAILABLE");
         continue;
       }
+
+      // A 404 is fallback-eligible only when Google explicitly says that this
+      // model is missing or does not support generateContent. Other 404s may
+      // indicate an endpoint/project problem and must remain visible.
+      if (response.status === 404) {
+        let providerMessage = "";
+        try {
+          const errorPayload = await response.clone().json() as {
+            error?: { message?: unknown };
+          };
+          providerMessage = typeof errorPayload.error?.message === "string"
+            ? errorPayload.error.message
+            : "";
+        } catch {
+          // Keep the original HTTP failure when Google returns a non-JSON body.
+        }
+        const modelUnavailable =
+          /model .* (is not found|not found)|not supported for generatecontent|unknown model/i.test(providerMessage);
+        if (modelUnavailable) {
+          lastError = new HttpError(503, `Model ${model} tidak tersedia untuk generateContent. Mencoba fallback berikutnya.`, "GEMINI_MODEL_UNAVAILABLE");
+          continue;
+        }
+      }
+
       throw new HttpError(502, `Gemini menolak permintaan (HTTP ${response.status}) pada model ${model}.`, "GEMINI_REQUEST_FAILED");
     }
 
@@ -99,9 +123,15 @@ async function generateJson<T>(
     }
 
     const usage = payload.usageMetadata as Record<string, unknown> | undefined;
+    const servedModel = typeof payload.modelVersion === "string" && payload.modelVersion.trim()
+      ? payload.modelVersion.trim()
+      : model;
+
     return {
       data,
-      model,
+      // Store Google's reported model version when available, not only the
+      // configured candidate alias.
+      model: servedModel,
       inputTokens: Number.isInteger(usage?.promptTokenCount) ? Number(usage?.promptTokenCount) : null,
       outputTokens: Number.isInteger(usage?.candidatesTokenCount) ? Number(usage?.candidatesTokenCount) : null,
     };
@@ -132,7 +162,7 @@ Aturan Wajib:
   return generateJson<InitialMissionOutput>(
     prompt,
     initialMissionResponseSchema,
-    [process.env.GEMINI_MISSION_MODEL || "gemini-helium", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
+    [process.env.GEMINI_MISSION_MODEL || "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
   );
 }
 
