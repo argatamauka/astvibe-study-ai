@@ -6,7 +6,7 @@ export type QuotaContext = {
   accessToken: string;
 };
 
-export type AiOperation = "create_mission" | "append_lessons" | "other";
+export type AiOperation = "create_mission" | "append_lessons" | "generate_hard_quiz" | "other";
 
 async function callQuotaFunction(
   context: QuotaContext,
@@ -129,4 +129,8 @@ export async function finalizeAiUsage(
     console.error("AI usage finalization failed:", error);
     return false;
   }
+}
+
+export async function getAiQuotaSummary(context: QuotaContext) {
+  return callQuotaFunction(context, { action: "summary" });
 }
