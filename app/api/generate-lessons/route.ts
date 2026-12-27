@@ -87,6 +87,7 @@ export async function POST(request: Request) {
 
     const { error: appendError } = await context.supabase.rpc("append_lessons_atomic", {
       p_mission_id: missionId,
+      p_usage_id: reservation.usageId,
       p_lessons: lessonPayload,
     });
 
