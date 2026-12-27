@@ -602,9 +602,6 @@ window.AST_VIEWS = (function () {
             <button type="button" data-action="open-generate-modal" class="btn-primary-sm">
               + Generate Mission Baru
             </button>
-            <button type="button" data-action="load-demo-and-open" class="btn-outline">
-              Muat Contoh Mission (Demo)
-            </button>
           </div>
         </div>
       `;
