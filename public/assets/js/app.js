@@ -33,6 +33,7 @@
   const pendingQuizSelections = {};
   let confirmCallback = null;
   let noteSaveTimer = null;
+  let quotaCountdownTimer = null;
 
   window.AST_APP_REF = {
     isGeneratingMore: () => state.isGeneratingMoreLessons,
@@ -236,7 +237,7 @@ async function loadDashboardSummary() {
       main.innerHTML = window.AST_VIEWS.renderMissionList(state);
     }
     if (scrollTop) window.AST_ANIM.jumpToTopInstant();
-    requestAnimationFrame(() => { window.AST_ANIM.initViewAnimations(main); updateReadingProgress(); });
+    requestAnimationFrame(() => { window.AST_ANIM.initViewAnimations(main); updateReadingProgress(); updateQuotaCountdown(); });
   }
 
   function navigateTo(view) {
@@ -716,6 +717,22 @@ async function generateHardQuizBatch() {
     const container = document.getElementById('cheat-sheet-content');
     if (container) container.innerHTML = '<h2 class="font-display-tight text-2xl text-ink dark:text-darktext">' + window.AST_UTILS.escapeHtml(mission.title) + '</h2><p class="text-xs text-ink-muted dark:text-darkmuted">Ringkasan istilah kunci dan catatan pribadi dari lesson yang sudah terbuka.</p>' + (content || '<p>Belum ada lesson yang terbuka.</p>');
     document.getElementById('modal-cheat-sheet')?.classList.remove('hidden');
+  }
+
+function updateQuotaCountdown() {
+    const element = document.getElementById('quota-reset-countdown');
+    if (!element) return;
+    const resetAt = state.aiQuota?.reset_at ? new Date(state.aiQuota.reset_at).getTime() : 0;
+    if (!resetAt || Number.isNaN(resetAt)) {
+      element.textContent = 'Belum tersedia';
+      return;
+    }
+    const remaining = Math.max(0, resetAt - Date.now());
+    const hours = Math.floor(remaining / 3_600_000);
+    const minutes = Math.floor((remaining % 3_600_000) / 60_000);
+    const seconds = Math.floor((remaining % 60_000) / 1_000);
+    element.textContent = hours + 'j ' + minutes + 'm ' + seconds + 'd';
+    if (!quotaCountdownTimer) quotaCountdownTimer = setInterval(updateQuotaCountdown, 1000);
   }
 
   function updateReadingProgress() {
