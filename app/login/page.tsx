@@ -1,7 +1,8 @@
-import LoginForm from "./login-form";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
 export default function LoginPage() {
-  return <LoginForm />;
+  // The uploaded prototype owns the login UI during the design-first phase.
+  redirect("/design-preview");
 }
