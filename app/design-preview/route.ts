@@ -71,7 +71,7 @@ export async function GET() {
 
   let sourceHtml = html.toString("utf8");
 
-  const replaceRegion = (source, startMarker, endMarker, replacement) => {
+  const replaceRegion = (source: string, startMarker: string, endMarker: string, replacement: string): string | null => {
     const start = source.indexOf(startMarker);
     const end = source.indexOf(endMarker, start);
     if (start < 0 || end < 0 || end <= start) return null;
