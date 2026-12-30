@@ -85,7 +85,7 @@ export async function GET() {
     }
     #error-link { display: none; }
   </style>
-  <script defer crossorigin="anonymous" data-clerk-publishable-key="${safeKey}" src="https://${clerk.frontendApi}/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
+  <script crossorigin="anonymous" data-clerk-publishable-key="${safeKey}" src="https://${clerk.frontendApi}/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
 </head>
 <body>
   <main>
