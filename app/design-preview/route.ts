@@ -69,7 +69,40 @@ export async function GET() {
     });
   }
 
-  const sourceHtml = html.toString("utf8");
+  let sourceHtml = html.toString("utf8");
+
+  const replaceRegion = (source, startMarker, endMarker, replacement) => {
+    const start = source.indexOf(startMarker);
+    const end = source.indexOf(endMarker, start);
+    if (start < 0 || end < 0 || end <= start) return null;
+    return source.slice(0, start) + replacement + source.slice(end);
+  };
+
+  const mountReplacement = "      function mountClerkSignIn() {\n        const googleButton = document.querySelector('[data-action=\"google-login-real\"]');\n        const emailForm = document.getElementById('form-email-login');\n        if (!googleButton && !emailForm) return;\n\n        const openClerkSignIn = (initialValues = {}) => {\n          if (!window.Clerk || !window.__ASTVIBE_CLERK_CONFIGURED__) {\n            showToast('Layanan login belum tersedia. Muat ulang halaman atau periksa konfigurasi Clerk.', 'error');\n            return;\n          }\n\n          if (window.Clerk.isSignedIn) {\n            applyClerkUser(window.Clerk.user);\n            return;\n          }\n\n          try {\n            window.Clerk.openSignIn({\n              routing: 'hash',\n              withSignUp: true,\n              fallbackRedirectUrl: window.location.origin + '/',\n              signUpFallbackRedirectUrl: window.location.origin + '/',\n              initialValues,\n              appearance: {\n                variables: {\n                  colorPrimary: '#F76703',\n                  colorText: '#18212F',\n                  colorBackground: '#FFFDF9',\n                  colorInputBackground: '#FFFFFF',\n                  colorInputText: '#18212F',\n                  borderRadius: '1rem',\n                  fontFamily: 'Quicksand, sans-serif',\n                },\n                elements: {\n                  rootBox: 'w-full',\n                  card: 'shadow-none border-0',\n                  formButtonPrimary: 'rounded-full',\n                  socialButtonsBlockButton: 'rounded-full',\n                  formFieldInput: 'rounded-xl',\n                },\n              },\n            });\n          } catch (error) {\n            console.error('Clerk sign-in overlay failed:', error);\n            showToast('Login Clerk gagal dibuka. Silakan coba lagi.', 'error');\n          }\n        };\n\n        if (googleButton && googleButton.dataset.clerkHandler !== 'true') {\n          googleButton.dataset.clerkHandler = 'true';\n          googleButton.addEventListener('click', () => openClerkSignIn());\n        }\n\n        if (emailForm && emailForm.dataset.clerkHandler !== 'true') {\n          emailForm.dataset.clerkHandler = 'true';\n          emailForm.addEventListener('submit', (event) => {\n            event.preventDefault();\n            const email = document.getElementById('login-email')?.value.trim() || '';\n            if (!email) {\n              showToast('Masukkan alamat email terlebih dahulu.', 'error');\n              return;\n            }\n            openClerkSignIn({ emailAddress: email });\n          });\n        }\n      }\n\n";
+  const loginReplacement = "      function renderLoginView() {\n        return `\n          <section class=\"flex-1 flex items-center justify-center px-5 py-12 hero-warm-gradient\">\n            <div class=\"w-full max-w-md ast-card p-7 sm:p-9 space-y-6\">\n              <div class=\"text-center space-y-3\">\n                <div class=\"w-14 h-14 mx-auto rounded-2xl bg-brand-orange text-white font-display font-bold text-xl flex items-center justify-center shadow-btn-3d-sm\">\n                  AS\n                </div>\n                <h1 class=\"font-display font-bold text-2xl sm:text-[26px] text-light-ink dark:text-dark-text\">\n                  Masuk ke ASTvibe Study AI\n                </h1>\n              </div>\n\n              <!-- Tombol Google OAuth Asli -->\n              <button\n                type=\"button\"\n                data-action=\"google-login-real\"\n                class=\"w-full min-h-[48px] px-5 rounded-full border border-light-hairline dark:border-dark-border bg-white dark:bg-dark-raised hover:border-brand-orange flex items-center justify-center gap-3 text-sm font-semibold text-light-ink dark:text-dark-text shadow-sm transition\"\n              >\n                <svg class=\"w-5 h-5 shrink-0\" viewBox=\"0 0 24 24\">\n                  <path fill=\"#4285F4\" d=\"M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 01-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65z\"/>\n                  <path fill=\"#34A853\" d=\"M12 24c3.24 0 5.95-1.07 7.93-2.9l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.29v3.1A12 12 0 0012 24z\"/>\n                  <path fill=\"#FBBC05\" d=\"M5.29 14.3A7.22 7.22 0 014.91 12c0-.8.14-1.58.38-2.3V6.6H1.29A12 12 0 000 12c0 1.94.46 3.77 1.29 5.4l4-3.1z\"/>\n                  <path fill=\"#EA4335\" d=\"M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 001.29 6.6l4 3.1C6.23 6.86 8.88 4.75 12 4.75z\"/>\n                </svg>\n                <span>Lanjutkan dengan Google</span>\n              </button>\n\n              <div class=\"relative flex items-center justify-center\">\n                <div class=\"w-full border-t border-light-hairline dark:border-dark-border\"></div>\n                <span class=\"px-3 text-xs text-light-muted dark:text-dark-muted bg-light-bg dark:bg-dark-surface absolute\">atau email</span>\n              </div>\n\n              <form id=\"form-email-login\" class=\"space-y-3.5\">\n                <div>\n                  <label for=\"login-name\" class=\"block text-xs font-semibold mb-1 text-light-ink dark:text-dark-text\">Nama</label>\n                  <input id=\"login-name\" type=\"text\" required placeholder=\"Nama panggilanmu\" class=\"ast-input\" />\n                </div>\n                <div>\n                  <label for=\"login-email\" class=\"block text-xs font-semibold mb-1 text-light-ink dark:text-dark-text\">Email</label>\n                  <input id=\"login-email\" type=\"email\" required placeholder=\"nama@kampus.ac.id\" class=\"ast-input\" />\n                </div>\n                <button type=\"submit\" class=\"btn-primary w-full\">Masuk</button>\n              </form>\n\n              <div class=\"text-center pt-1\">\n                <button type=\"button\" data-action=\"go-landing\" class=\"text-xs font-semibold text-light-muted dark:text-dark-muted hover:text-brand-orange transition\">\n                  ← Kembali ke Beranda\n                </button>\n              </div>\n            </div>\n          </section>\n        `;\n      }\n\n";
+
+  let patchedHtml = replaceRegion(
+    sourceHtml,
+    "      function mountClerkSignIn() {",
+    "      async function logoutUser() {",
+    mountReplacement
+  );
+  if (patchedHtml) {
+    patchedHtml = replaceRegion(
+      patchedHtml,
+      "      function renderLoginView() {",
+      "      /* DASHBOARD (Halaman Utama Setelah Login",
+      loginReplacement
+    );
+  }
+  if (!patchedHtml) {
+    return new Response("ASTvibe previous login layout patch could not be applied.", {
+      status: 500,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    });
+  }
+  sourceHtml = patchedHtml;
+
   const clerk = getClerkScripts();
   const servedHtml = sourceHtml.replace("</head>", clerk.html + "\n</head>");
 
@@ -87,6 +120,7 @@ export async function GET() {
       "X-ASTvibe-Design-Source": "uploaded-prototype-clerk",
       "X-ASTvibe-Prototype-SHA256": actualSha256,
       "X-ASTvibe-Clerk-Configured": clerk.configured ? "true" : "false",
+      "X-ASTvibe-Login-Layout": "previous-google-email-form",
     },
   });
 }
