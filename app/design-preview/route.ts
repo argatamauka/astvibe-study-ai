@@ -34,7 +34,7 @@ function getClerkScripts() {
   const publishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ?? "";
   const encodedDomain = publishableKey.split("_")[2] ?? "";
   const frontendApi = encodedDomain
-    ? Buffer.from(encodedDomain, "base64").toString("utf8").replace(/$$/, "")
+    ? Buffer.from(encodedDomain, "base64").toString("utf8").replace(/[$]$/, "")
     : "";
 
   const configured = publishableKey.startsWith("pk_") &&
