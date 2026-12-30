@@ -106,7 +106,10 @@ export async function GET() {
       headers: { "Content-Type": "text/plain; charset=utf-8" },
     });
   }
-  sourceHtml = patchedHtml;
+  sourceHtml = patchedHtml.replace(
+    "// Authentication is owned by Clerk. Never trust a prototype/localStorage session.",
+    "// Authentication is owned by Supabase Auth. Never trust a prototype/localStorage session."
+  );
 
   const supabase = getSupabaseScripts();
   const servedHtml = sourceHtml.replace("</head>", supabase.html + "\n</head>");
