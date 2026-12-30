@@ -9,8 +9,16 @@ type PublicConfig = {
 };
 
 function getSafeNext(): string {
-  const next = new URLSearchParams(window.location.search).get("next");
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/app.html";
+  const candidate = new URLSearchParams(window.location.search).get("next");
+  if (!candidate || !candidate.startsWith("/") || candidate.startsWith("//")) return "/app.html";
+
+  try {
+    const target = new URL(candidate, window.location.origin);
+    if (target.origin !== window.location.origin) return "/app.html";
+    return `${target.pathname}${target.search}${target.hash}`;
+  } catch {
+    return "/app.html";
+  }
 }
 
 export default function AuthCallback() {
@@ -27,7 +35,7 @@ export default function AuthCallback() {
         }
 
         const supabase = createClient(config.url, config.publishableKey, {
-          auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+          auth: { flowType: "pkce", persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
         });
 
         const url = new URL(window.location.href);

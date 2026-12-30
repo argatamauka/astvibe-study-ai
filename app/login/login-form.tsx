@@ -8,8 +8,16 @@ type PublicConfig = { url: string; publishableKey: string };
 
 function getSafeNext(): string {
   if (typeof window === "undefined") return "/app.html";
-  const next = new URLSearchParams(window.location.search).get("next");
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/app.html";
+  const candidate = new URLSearchParams(window.location.search).get("next");
+  if (!candidate || !candidate.startsWith("/") || candidate.startsWith("//")) return "/app.html";
+
+  try {
+    const target = new URL(candidate, window.location.origin);
+    if (target.origin !== window.location.origin) return "/app.html";
+    return `${target.pathname}${target.search}${target.hash}`;
+  } catch {
+    return "/app.html";
+  }
 }
 
 export default function LoginForm() {
@@ -35,7 +43,7 @@ export default function LoginForm() {
           throw new Error(config.error || "Konfigurasi Supabase belum tersedia di server.");
         }
         const supabase = createClient(config.url, config.publishableKey, {
-          auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+          auth: { flowType: "pkce", persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
         });
         const { data } = await supabase.auth.getSession();
         if (data.session && active) {
@@ -61,10 +69,12 @@ export default function LoginForm() {
     setMessage("");
     setIsError(false);
     try {
+      const callbackUrl = new URL("/auth/callback", window.location.origin);
+      callbackUrl.searchParams.set("next", getSafeNext());
       const { error } = await client.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}${getSafeNext()}`,
+          redirectTo: callbackUrl.toString(),
           queryParams: { prompt: "select_account" },
         },
       });
@@ -84,10 +94,12 @@ export default function LoginForm() {
     setIsError(false);
     try {
       if (isSignup) {
+        const callbackUrl = new URL("/auth/callback", window.location.origin);
+        callbackUrl.searchParams.set("next", getSafeNext());
         const { data, error } = await client.auth.signUp({
           email: email.trim(),
           password,
-          options: { emailRedirectTo: `${window.location.origin}${getSafeNext()}` },
+          options: { emailRedirectTo: callbackUrl.toString() },
         });
         if (error) throw error;
         if (data.session) {

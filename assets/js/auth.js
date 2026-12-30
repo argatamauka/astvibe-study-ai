@@ -136,6 +136,7 @@ window.AST_AUTH_READY = (async function () {
 
     client = supabaseGlobal.createClient(config.url, config.publishableKey, {
       auth: {
+        flowType: 'pkce',
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: false,
